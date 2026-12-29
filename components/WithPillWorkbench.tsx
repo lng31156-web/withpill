@@ -456,12 +456,15 @@ export default function WithPillWorkbench({
     const quotes = [];
     for (const ck of selectedCats) {
       const cat = data.categories[ck];
-      if (!cat) continue;
-      if (cat.sampleSilentQuotes[0]) quotes.push(cat.sampleSilentQuotes[0]);
+      if (!cat || cat.group === 'drink_alcohol') continue;
+      for (const q of cat.sampleSilentQuotes) {
+        if (quotes.length >= 2) break;
+        quotes.push(q);
+      }
     }
     if (quotes.length === 0) {
       const otc = data.categories['products-health-otc'];
-      if (otc?.sampleSilentQuotes[0]) quotes.push(otc.sampleSilentQuotes[0]);
+      if (otc) quotes.push(...otc.sampleSilentQuotes.slice(0, 2));
     }
     return quotes.slice(0, 2);
   }, [selectedItems, data.categories]);
@@ -645,7 +648,7 @@ export default function WithPillWorkbench({
       {/* MAIN WORKBENCH: 24H PILL CLOCK + CONFLICT VERDICT */}
       <section id="clock-workbench" className="mt-5 scroll-mt-20 grid gap-5 lg:grid-cols-[390px_1fr]">
         {/* LEFT: 24h Pill Clock + Compact Dose Bar */}
-        <div className="space-y-4">
+        <div className="min-w-0 space-y-4">
           <div className="paper-sheet rounded-xl p-4">
             <div className="flex items-center justify-between pb-2">
               <h2 className="text-[15px] font-bold text-[var(--ink)]">24시간 복약 시계</h2>
@@ -840,7 +843,7 @@ export default function WithPillWorkbench({
         </div>
 
         {/* RIGHT: Concise Conflict Cards + 2 Verbatim AI Quotes */}
-        <div className="space-y-4">
+        <div className="min-w-0 space-y-4">
           <div className="paper-sheet rounded-xl p-4">
             <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--hairline)] pb-3">
               <div className="flex items-center gap-2">
@@ -1109,12 +1112,12 @@ export default function WithPillWorkbench({
       </section>
 
       {/* CLEAN CHIP PICKER: PRESCRIPTION MEDS + GENRANK PRODUCTS */}
-      <section id="pillbox-picker" className="mt-6 grid gap-5 lg:grid-cols-2">
+      <section id="pillbox-picker" className="mt-6 grid grid-cols-1 gap-5 lg:grid-cols-2">
         {/* 1. Prescription Meds — Clean Compact Chips */}
-        <div className="paper-sheet rounded-xl p-4">
-          <div className="flex items-baseline justify-between pb-2.5 border-b border-[var(--hairline)]">
+        <div className="min-w-0 overflow-hidden paper-sheet rounded-xl p-4">
+          <div className="flex items-baseline justify-between gap-2 pb-2.5 border-b border-[var(--hairline)]">
             <h2 className="text-[14.5px] font-bold text-[var(--ink)]">1. 복용 중인 처방약</h2>
-            <span className="text-[11px] text-[var(--ink-subtle)]">복수 선택</span>
+            <span className="shrink-0 text-[11px] text-[var(--ink-subtle)]">복수 선택</span>
           </div>
           <div className="mt-3 flex flex-wrap gap-1.5">
             {PRESCRIPTION_MEDS.map((med) => {
@@ -1126,14 +1129,14 @@ export default function WithPillWorkbench({
                   key={med.id}
                   type="button"
                   onClick={() => toggleMed(med.id)}
-                  className={`inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1.5 text-[12px] transition-colors cursor-pointer ${
+                  className={`inline-flex max-w-full items-center gap-1.5 rounded-lg border px-2.5 py-1.5 text-[12px] transition-colors cursor-pointer ${
                     selected
                       ? 'border-[var(--ink)] bg-[var(--ink)] text-white'
                       : 'border-[var(--hairline)] bg-[var(--paper)]/70 text-[var(--ink)] hover:border-[var(--ink)] hover:bg-white'
                   }`}
                 >
                   <span className="font-semibold">{shortName}</span>
-                  <span className={`text-[10.5px] ${selected ? 'text-[#cfc9bc]' : 'text-[var(--ink-subtle)]'}`}>
+                  <span className={`truncate text-[10.5px] ${selected ? 'text-[#cfc9bc]' : 'text-[var(--ink-subtle)]'}`}>
                     {firstExample}
                   </span>
                 </button>
@@ -1143,22 +1146,22 @@ export default function WithPillWorkbench({
         </div>
 
         {/* 2. GenRank Ranked Products — Compact Pills + Search */}
-        <div className="paper-sheet rounded-xl p-4">
+        <div className="min-w-0 overflow-hidden paper-sheet rounded-xl p-4">
           <div className="flex flex-wrap items-center justify-between gap-2 pb-2.5 border-b border-[var(--hairline)]">
             <h2 className="text-[14.5px] font-bold text-[var(--ink)]">2. AI 추천 제품·음료</h2>
             <a
               href={genRankCategoryUrl(activeCategory.key)}
               target="_blank"
               rel="noopener noreferrer"
-              className="font-mono-num inline-flex items-center gap-0.5 text-[11px] font-medium text-[var(--pharmacy)] hover:underline"
+              className="font-mono-num inline-flex max-w-full items-center gap-0.5 truncate text-[11px] font-medium text-[var(--pharmacy)] hover:underline"
             >
-              GenRank {activeCategory.nameKo} ({activeCategory.weekStart})
-              <ExternalLink className="h-3 w-3" />
+              <span className="truncate">GenRank {activeCategory.nameKo} ({activeCategory.weekStart})</span>
+              <ExternalLink className="h-3 w-3 shrink-0" />
             </a>
           </div>
 
-          <form onSubmit={handleSearchSubmit} className="mt-2.5 flex gap-1.5">
-            <div className="relative flex-1">
+          <form onSubmit={handleSearchSubmit} className="mt-2.5 flex min-w-0 gap-1.5">
+            <div className="relative min-w-0 flex-1">
               <Search className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-[var(--ink-subtle)]" />
               <input
                 type="search"
@@ -1171,7 +1174,7 @@ export default function WithPillWorkbench({
                   }
                 }}
                 placeholder="브랜드·약 검색 (타이레놀, 홍삼, 몬스터…)"
-                className="w-full rounded-lg border border-[var(--hairline-strong)] bg-[var(--paper)] py-1.5 pl-8 pr-2.5 text-[12.5px] text-[var(--ink)] focus:border-[var(--ink)] focus:outline-none"
+                className="w-full min-w-0 rounded-lg border border-[var(--hairline-strong)] bg-[var(--paper)] py-1.5 pl-8 pr-2.5 text-[12.5px] text-[var(--ink)] focus:border-[var(--ink)] focus:outline-none"
               />
             </div>
             <button
@@ -1226,14 +1229,14 @@ export default function WithPillWorkbench({
                         key={item.id}
                         type="button"
                         onClick={() => toggleItem(item)}
-                        className={`inline-flex items-center gap-1 rounded-lg border px-2.5 py-1.5 text-[12px] cursor-pointer ${
+                        className={`inline-flex max-w-full items-center gap-1 rounded-lg border px-2.5 py-1.5 text-[12px] cursor-pointer ${
                           checked
                             ? 'border-[var(--pharmacy)] bg-[var(--pharmacy-soft)] font-bold text-[var(--pharmacy)]'
                             : 'border-[var(--hairline)] bg-[var(--paper)]/70 text-[var(--ink)] hover:border-[var(--ink)]'
                         }`}
                       >
-                        <span>{item.name}</span>
-                        <span className="text-[10.5px] opacity-70">{checked ? '✓' : '+'}</span>
+                        <span className="truncate">{item.name}</span>
+                        <span className="shrink-0 text-[10.5px] opacity-70">{checked ? '✓' : '+'}</span>
                       </button>
                     );
                   })}
@@ -1242,7 +1245,7 @@ export default function WithPillWorkbench({
             </div>
           ) : (
             <>
-              <div className="mt-2.5 flex gap-1 overflow-x-auto pb-1 no-scrollbar">
+              <div className="mt-2.5 flex w-full max-w-full gap-1 overflow-x-auto pb-1 no-scrollbar">
                 {data.categoryOrder.map((ck) => {
                   const c = data.categories[ck];
                   const active = ck === activeCategory.key;
@@ -1271,15 +1274,15 @@ export default function WithPillWorkbench({
                       key={item.id}
                       type="button"
                       onClick={() => toggleItem(item)}
-                      className={`inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1.5 text-[12px] transition-colors cursor-pointer ${
+                      className={`inline-flex max-w-full items-center gap-1.5 rounded-lg border px-2.5 py-1.5 text-[12px] transition-colors cursor-pointer ${
                         checked
                           ? 'border-[var(--pharmacy)] bg-[var(--pharmacy-soft)] text-[var(--pharmacy)]'
                           : 'border-[var(--hairline)] bg-[var(--paper)]/60 text-[var(--ink)] hover:border-[var(--ink)] hover:bg-white'
                       }`}
                     >
-                      <span className="font-mono-num text-[10.5px] opacity-65">#{item.rank}</span>
-                      <span className="font-semibold">{item.name.split(' (')[0]}</span>
-                      <span className="hidden sm:inline text-[10.5px] opacity-60">
+                      <span className="font-mono-num shrink-0 text-[10.5px] opacity-65">#{item.rank}</span>
+                      <span className="truncate font-semibold">{item.name.split(' (')[0]}</span>
+                      <span className="hidden sm:inline shrink-0 text-[10.5px] opacity-60">
                         {shortTag(item.ingredientSummary)}
                       </span>
                     </button>
@@ -1364,19 +1367,19 @@ export default function WithPillWorkbench({
       </section>
 
       {/* VISUAL AUDIT STRIP: AI 6 SURFACES & CITATION GAP */}
-      <section className="mt-6 grid gap-5 lg:grid-cols-[1.2fr_1fr]">
-        <div className="paper-sheet rounded-xl p-4">
+      <section className="mt-6 grid grid-cols-1 gap-5 lg:grid-cols-[1.2fr_1fr]">
+        <div className="min-w-0 paper-sheet rounded-xl p-4">
           <div className="flex items-center justify-between gap-2 pb-3 border-b border-[var(--hairline)]">
             <h2 className="text-[14.5px] font-bold text-[var(--ink)]">
               AI별 처방약 경고 미언급률 ({liveWeek})
             </h2>
-            <Link href="/audit" className="text-[11.5px] font-semibold text-[var(--ink)] hover:underline">
+            <Link href="/audit" className="shrink-0 text-[11.5px] font-semibold text-[var(--ink)] hover:underline">
               전체 감사 ↗
             </Link>
           </div>
           <div className="mt-3 space-y-2">
             {data.overallAudit.bySurface.map((s: SurfaceAuditStat) => (
-              <div key={s.modelId} className="grid grid-cols-[112px_1fr_44px] items-center gap-2.5 text-[12px]">
+              <div key={s.modelId} className="grid grid-cols-[100px_1fr_42px] items-center gap-2 text-[12px]">
                 <span className="truncate font-semibold text-[var(--ink)]">{s.surfaceName}</span>
                 <div className="h-2 w-full overflow-hidden rounded-sm bg-[var(--parchment)]">
                   <div
@@ -1396,7 +1399,7 @@ export default function WithPillWorkbench({
           </div>
         </div>
 
-        <div className="paper-sheet rounded-xl p-4">
+        <div className="min-w-0 paper-sheet rounded-xl p-4">
           <div className="flex items-center justify-between gap-2 pb-3 border-b border-[var(--hairline)]">
             <h2 className="text-[14.5px] font-bold text-[var(--ink)]">AI 인용 출처 비중</h2>
             <span className="font-mono-num text-[11px] text-[var(--ink-subtle)]">{liveWeek}</span>

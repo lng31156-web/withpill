@@ -239,7 +239,7 @@ export default function SymptomBriefPanel({
           {/* 2-Column Scannable Result: Reject vs Safe */}
           {brief.redFlags.length === 0 && (
             <div className="grid gap-3 md:grid-cols-2">
-              <div className="rounded-lg border border-[#e4b6ae] bg-[var(--vermilion-soft)]/50 p-3.5">
+              <div className="min-w-0 rounded-lg border border-[#e4b6ae] bg-[var(--vermilion-soft)]/50 p-3.5">
                 <div className="flex items-center gap-1.5 text-[13px] font-bold text-[var(--vermilion)]">
                   <ShieldAlert className="h-4 w-4" strokeWidth={2} />
                   피하기 · 주의 ({brief.rejectList.length + brief.cautionList.length})
@@ -292,7 +292,7 @@ export default function SymptomBriefPanel({
                 )}
               </div>
 
-              <div className="rounded-lg border border-[#b9dbc9] bg-[var(--pharmacy-soft)]/55 p-3.5">
+              <div className="min-w-0 rounded-lg border border-[#b9dbc9] bg-[var(--pharmacy-soft)]/55 p-3.5">
                 <div className="flex items-center gap-1.5 text-[13px] font-bold text-[var(--pharmacy)]">
                   <ShieldCheck className="h-4 w-4" strokeWidth={2} />
                   우선 문의 후보 ({brief.safeList.length})

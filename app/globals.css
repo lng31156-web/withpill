@@ -47,11 +47,15 @@ body {
 .paper-sheet {
   background-color: var(--surface);
   border: 1px solid var(--hairline);
+  min-width: 0;
+  max-width: 100%;
 }
 
 .parchment-sheet {
   background-color: var(--parchment);
   border: 1px solid var(--hairline);
+  min-width: 0;
+  max-width: 100%;
 }
 
 /* Custom subtle scrollbars for horizontal chip strips */
