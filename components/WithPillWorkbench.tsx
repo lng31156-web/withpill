@@ -14,7 +14,10 @@ import {
   Copy,
   Download,
   ExternalLink,
+  FileText,
+  ImagePlus,
   Loader2,
+  Lock,
   Minus,
   Plus,
   RefreshCw,
@@ -39,6 +42,17 @@ import {
   generateDailyPillIcs,
 } from '@/lib/pill-clock';
 import { renderPharmacistCardPng } from '@/lib/card-export';
+import {
+  parsePrescriptionText,
+  type DetectedBrandItem,
+  type DetectedPrescriptionMed,
+} from '@/lib/prescription-parser';
+import {
+  generateSamplePrescriptionImage,
+  preprocessPrescriptionImage,
+  runOnDeviceKoreanOcr,
+  type SamplePrescriptionId,
+} from '@/lib/prescription-ocr';
 import {
   genRankCategoryUrl,
   genRankQuestionUrl,
@@ -130,8 +144,21 @@ export default function WithPillWorkbench({
   const [scanOpen, setScanOpen] = useState(false);
   const [scanText, setScanText] = useState('');
   const [scanLoading, setScanLoading] = useState(false);
+  const [scanProgress, setScanProgress] = useState<{ pct: number; stage: string } | null>(null);
+  const [scanPreviewUrl, setScanPreviewUrl] = useState<string | null>(null);
+  const [scanReplaceMeds, setScanReplaceMeds] = useState(true);
+  const [scanResult, setScanResult] = useState<{
+    engine: 'device_ocr' | 'camera_ocr' | 'text_dictionary';
+    extractedText: string;
+    detectedMeds: DetectedPrescriptionMed[];
+    detectedItems: DetectedBrandItem[];
+    unmatchedDrugCandidates: string[];
+  } | null>(null);
+  const [scanRawOpen, setScanRawOpen] = useState(false);
   const [scanFeedback, setScanFeedback] = useState<{ kind: 'ok' | 'err'; msg: string } | null>(null);
-  const fileInputRef = useRef<HTMLInputElement | null>(null);
+  const cameraInputRef = useRef<HTMLInputElement | null>(null);
+  const galleryInputRef = useRef<HTMLInputElement | null>(null);
+  const serverVisionRef = useRef<boolean | null>(null);
 
   // Saved cabinet (revisit loop)
   const [savedCabinet, setSavedCabinet] = useState<SavedCabinet | null>(null);
@@ -372,65 +399,176 @@ export default function WithPillWorkbench({
     }
   }
 
-  async function handleTextScan(e: React.FormEvent) {
-    e.preventDefault();
-    if (!scanText.trim()) return;
+  async function checkServerVisionAvailable(): Promise<boolean> {
+    if (serverVisionRef.current !== null) return serverVisionRef.current;
+    try {
+      const res = await fetch('/api/withpill/scan');
+      if (res.ok) {
+        const json = (await res.json()) as { serverVisionAvailable?: boolean };
+        serverVisionRef.current = Boolean(json.serverVisionAvailable);
+        return serverVisionRef.current;
+      }
+    } catch {
+      // ignore probe failure and default to on-device OCR
+    }
+    serverVisionRef.current = false;
+    return false;
+  }
+
+  function applyParsedPrescription(payload: {
+    engine: 'device_ocr' | 'camera_ocr' | 'text_dictionary';
+    extractedText: string;
+    detectedMeds: DetectedPrescriptionMed[];
+    detectedItems: DetectedBrandItem[];
+    unmatchedDrugCandidates: string[];
+  }) {
+    setScanResult(payload);
+    setScanRawOpen(false);
+    const foundMedIds = payload.detectedMeds.map((m) => m.medId);
+    const foundItemIds = payload.detectedItems.map((i) => i.itemId);
+
+    if (foundMedIds.length === 0 && foundItemIds.length === 0) {
+      setScanFeedback({
+        kind: 'err',
+        msg: '처방전에서 일치하는 약품명을 찾지 못했습니다. 글자가 선명하게 나오도록 다시 촬영하거나 아래 입력창에 약품명을 적어 주세요.',
+      });
+      return;
+    }
+
+    setActivePresetId(null);
+    if (foundMedIds.length > 0) {
+      setMedIds((prev) =>
+        scanReplaceMeds ? foundMedIds : Array.from(new Set([...prev, ...foundMedIds]))
+      );
+      setCustomHours((prev) => {
+        const next = scanReplaceMeds ? { ...prev } : { ...prev };
+        for (const m of payload.detectedMeds) {
+          next[m.medId] = m.suggestedHour;
+        }
+        return next;
+      });
+    }
+    if (foundItemIds.length > 0) {
+      setItemIds((prev) => Array.from(new Set([...prev, ...foundItemIds])));
+    }
+    setAutoSpacedBanner(null);
+
+    const summaryParts: string[] = [];
+    if (foundMedIds.length > 0) summaryParts.push(`처방약 ${foundMedIds.length}종`);
+    if (foundItemIds.length > 0) summaryParts.push(`제품 ${foundItemIds.length}종`);
+    const engineTag =
+      payload.engine === 'camera_ocr'
+        ? 'AI 비전 판독'
+        : payload.engine === 'device_ocr'
+          ? '기기 내 비공개 OCR'
+          : '텍스트 대조';
+    const msg = `${summaryParts.join(' · ')}을 24시간 복약 시계와 증상 상담표에 바로 적용했습니다 (${engineTag}).`;
+    setScanFeedback({ kind: 'ok', msg });
+    showToast(`${summaryParts.join(' · ')} 자동 적용 완료`);
+  }
+
+  async function processPrescriptionFile(file: File) {
     setScanLoading(true);
     setScanFeedback(null);
+    setScanResult(null);
+    setScanProgress({ pct: 6, stage: '처방전 사진 선명도 보정 중…' });
+
     try {
-      const res = await fetch('/api/withpill/scan', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ text: scanText }),
+      const prepared = await preprocessPrescriptionImage(file);
+      setScanPreviewUrl((prev) => {
+        if (prev) URL.revokeObjectURL(prev);
+        return prepared.previewUrl;
       });
-      const json = await res.json();
-      if (!res.ok) {
-        setScanFeedback({ kind: 'err', msg: json.error || '인식 실패' });
-        return;
+
+      const itemIndex = data.allItems.map((i) => ({ id: i.id, name: i.name }));
+      const hasVision = await checkServerVisionAvailable();
+
+      // 1) Try server Gemini Vision when configured (self-hosted / local with GEMINI_API_KEY)
+      if (hasVision) {
+        setScanProgress({ pct: 45, stage: '처방전 이미지 AI 비전 판독 중…' });
+        const fd = new FormData();
+        fd.append('image', prepared.blob, file.name || 'prescription.png');
+        const res = await fetch('/api/withpill/scan', { method: 'POST', body: fd });
+        if (res.ok) {
+          const json = await res.json();
+          applyParsedPrescription({
+            engine: 'camera_ocr',
+            extractedText: json.extractedText || '',
+            detectedMeds: json.detectedMeds || [],
+            detectedItems: json.detectedItems || [],
+            unmatchedDrugCandidates: json.unmatchedDrugCandidates || [],
+          });
+          return;
+        }
       }
-      applyScanResult(json.detectedMedIds || [], json.detectedItemIds || []);
-    } catch {
-      setScanFeedback({ kind: 'err', msg: '네트워크 오류입니다.' });
+
+      // 2) Zero-key, 100% private On-Device Korean OCR (photo never leaves the user's device!)
+      const ocr = await runOnDeviceKoreanOcr(prepared.blob, (pct, stage) => {
+        setScanProgress({ pct, stage });
+      });
+
+      const parsed = parsePrescriptionText(ocr.text, itemIndex);
+      applyParsedPrescription({
+        engine: 'device_ocr',
+        extractedText: ocr.text.slice(0, 600),
+        detectedMeds: parsed.detectedMeds,
+        detectedItems: parsed.detectedItems,
+        unmatchedDrugCandidates: parsed.unmatchedDrugCandidates,
+      });
+    } catch (err) {
+      setScanFeedback({
+        kind: 'err',
+        msg:
+          err instanceof Error
+            ? `처방전 판독 오류: ${err.message}`
+            : '처방전 판독에 실패했습니다. 아래 입력창에 약품명을 직접 입력해 주세요.',
+      });
     } finally {
       setScanLoading(false);
+      setScanProgress(null);
+      if (cameraInputRef.current) cameraInputRef.current.value = '';
+      if (galleryInputRef.current) galleryInputRef.current.value = '';
     }
   }
 
   async function handlePhotoUpload(e: React.ChangeEvent<HTMLInputElement>) {
     const file = e.target.files?.[0];
     if (!file) return;
+    await processPrescriptionFile(file);
+  }
+
+  async function handleSamplePrescription(sampleId: SamplePrescriptionId) {
     setScanLoading(true);
     setScanFeedback(null);
+    setScanProgress({ pct: 4, stage: '샘플 처방전 이미지 생성 중…' });
     try {
-      const fd = new FormData();
-      fd.append('image', file);
-      const res = await fetch('/api/withpill/scan', { method: 'POST', body: fd });
-      const json = await res.json();
-      if (!res.ok) {
-        setScanFeedback({ kind: 'err', msg: json.error || '사진 인식 실패' });
-        return;
-      }
-      applyScanResult(json.detectedMedIds || [], json.detectedItemIds || []);
+      const sampleFile = await generateSamplePrescriptionImage(sampleId);
+      await processPrescriptionFile(sampleFile);
     } catch {
-      setScanFeedback({ kind: 'err', msg: '업로드 오류입니다.' });
-    } finally {
       setScanLoading(false);
-      if (fileInputRef.current) fileInputRef.current.value = '';
+      setScanProgress(null);
+      setScanFeedback({ kind: 'err', msg: '샘플 처방전 생성에 실패했습니다.' });
     }
   }
 
-  function applyScanResult(foundMeds: string[], foundItems: string[]) {
-    if (foundMeds.length === 0 && foundItems.length === 0) {
-      setScanFeedback({ kind: 'err', msg: '일치하는 성분을 찾지 못했습니다. 아래 목록에서 직접 선택해 주세요.' });
-      return;
+  async function handleTextScan(e: React.FormEvent) {
+    e.preventDefault();
+    if (!scanText.trim()) return;
+    setScanLoading(true);
+    setScanFeedback(null);
+    try {
+      const itemIndex = data.allItems.map((i) => ({ id: i.id, name: i.name }));
+      const parsed = parsePrescriptionText(scanText, itemIndex);
+      applyParsedPrescription({
+        engine: 'text_dictionary',
+        extractedText: scanText.trim().slice(0, 600),
+        detectedMeds: parsed.detectedMeds,
+        detectedItems: parsed.detectedItems,
+        unmatchedDrugCandidates: parsed.unmatchedDrugCandidates,
+      });
+    } finally {
+      setScanLoading(false);
     }
-    setActivePresetId(null);
-    setMedIds((prev) => Array.from(new Set([...prev, ...foundMeds])));
-    setItemIds((prev) => Array.from(new Set([...prev, ...foundItems])));
-    setScanFeedback({
-      kind: 'ok',
-      msg: `처방약 ${foundMeds.length}종 · 제품 ${foundItems.length}종 추가 완료`,
-    });
   }
 
   async function handleCheckFreshness() {
@@ -550,73 +688,297 @@ export default function WithPillWorkbench({
           <button
             type="button"
             onClick={() => setScanOpen((v) => !v)}
-            className="ml-auto inline-flex shrink-0 items-center gap-1.5 rounded-md border border-[var(--ink)] bg-white px-3 py-1.5 text-[12px] font-semibold text-[var(--ink)] hover:bg-[var(--parchment)] cursor-pointer"
+            className={`ml-auto inline-flex shrink-0 items-center gap-1.5 rounded-md border px-3 py-1.5 text-[12.5px] font-semibold transition-colors cursor-pointer ${
+              scanOpen
+                ? 'border-[var(--pharmacy)] bg-[var(--pharmacy)] text-white'
+                : 'border-[#b9dbc9] bg-[var(--pharmacy-soft)] text-[var(--pharmacy)] hover:bg-[#dfeee6]'
+            }`}
           >
-            <Camera className="h-3.5 w-3.5" strokeWidth={1.8} />
-            약봉투 스캔
+            <Camera className="h-3.5 w-3.5" strokeWidth={1.9} />
+            처방전·약봉투 촬영
           </button>
         </div>
 
         {scanOpen && (
-          <div className="mt-3 rounded-xl border border-[var(--hairline-strong)] bg-white p-3.5">
-            <div className="flex items-center justify-between">
-              <span className="text-[13px] font-bold text-[var(--ink)]">약봉투 촬영 또는 약품명 입력</span>
+          <div
+            id="prescription-scanner"
+            className="mt-3 rounded-xl border border-[var(--hairline-strong)] bg-white p-4 shadow-sm"
+          >
+            <div className="flex items-start justify-between gap-2">
+              <div className="flex flex-wrap items-center gap-1.5 min-w-0">
+                <span className="text-[13.5px] font-bold text-[var(--ink)]">
+                  처방전 · 약봉투 사진 찍고 복용약 바로 적용
+                </span>
+                <span className="inline-flex items-center gap-1 rounded bg-[var(--pharmacy-soft)] px-2 py-0.5 text-[11px] font-semibold text-[var(--pharmacy)]">
+                  <Lock className="h-3 w-3 shrink-0" />
+                  기기 내 비공개 OCR (사진 서버 미전송)
+                </span>
+              </div>
               <button
                 type="button"
                 onClick={() => setScanOpen(false)}
-                className="rounded p-1 text-[var(--ink-subtle)] hover:bg-[var(--parchment)] cursor-pointer"
+                className="shrink-0 rounded p-1 text-[var(--ink-subtle)] hover:bg-[var(--parchment)] cursor-pointer"
                 aria-label="닫기"
               >
                 <X className="h-4 w-4" />
               </button>
             </div>
 
-            <div className="mt-2.5 flex flex-col gap-2 sm:flex-row">
+            {/* Camera Capture + Gallery Picker + Replace/Append Mode */}
+            <div className="mt-3 flex flex-wrap items-center gap-2">
               <input
-                ref={fileInputRef}
+                ref={cameraInputRef}
                 type="file"
                 accept="image/*"
                 capture="environment"
                 onChange={handlePhotoUpload}
                 className="hidden"
-                id="rx-photo-upload"
+                id="rx-camera-capture"
+                disabled={scanLoading}
               />
               <label
-                htmlFor="rx-photo-upload"
-                className="inline-flex shrink-0 cursor-pointer items-center justify-center gap-1.5 rounded-lg border border-dashed border-[var(--ink)] bg-[var(--paper)] px-3.5 py-2 text-[12.5px] font-semibold text-[var(--ink)] hover:bg-[var(--parchment)]"
-              >
-                <Camera className="h-4 w-4" />
-                사진 선택
-              </label>
-
-              <form onSubmit={handleTextScan} className="flex flex-1 gap-2">
-                <input
-                  type="text"
-                  value={scanText}
-                  onChange={(e) => setScanText(e.target.value)}
-                  placeholder="예: 암로디핀, 타이레놀, 판피린, 정관장 홍삼"
-                  className="flex-1 rounded-lg border border-[var(--hairline-strong)] bg-[var(--paper)] px-3 py-2 text-[13px] text-[var(--ink)] focus:border-[var(--ink)] focus:outline-none"
-                />
-                <button
-                  type="submit"
-                  disabled={scanLoading || !scanText.trim()}
-                  className="inline-flex shrink-0 items-center gap-1 rounded-lg bg-[var(--ink)] px-3.5 py-2 text-[12px] font-semibold text-white disabled:opacity-40 cursor-pointer"
-                >
-                  {scanLoading && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
-                  담기
-                </button>
-              </form>
-            </div>
-
-            {scanFeedback && (
-              <p
-                className={`mt-2 text-[12px] font-medium ${
-                  scanFeedback.kind === 'ok' ? 'text-[var(--pharmacy)]' : 'text-[var(--vermilion)]'
+                htmlFor="rx-camera-capture"
+                className={`inline-flex items-center justify-center gap-1.5 rounded-lg bg-[var(--pharmacy)] px-3.5 py-2 text-[12.5px] font-semibold text-white hover:bg-[#144f3a] transition-colors ${
+                  scanLoading ? 'opacity-50 pointer-events-none' : 'cursor-pointer'
                 }`}
               >
-                {scanFeedback.msg}
-              </p>
+                <Camera className="h-4 w-4" />
+                처방전 사진 찍기
+              </label>
+
+              <input
+                ref={galleryInputRef}
+                type="file"
+                accept="image/*"
+                onChange={handlePhotoUpload}
+                className="hidden"
+                id="rx-gallery-upload"
+                disabled={scanLoading}
+              />
+              <label
+                htmlFor="rx-gallery-upload"
+                className={`inline-flex items-center justify-center gap-1.5 rounded-lg border border-[var(--ink)] bg-white px-3.5 py-2 text-[12.5px] font-semibold text-[var(--ink)] hover:bg-[var(--parchment)] transition-colors ${
+                  scanLoading ? 'opacity-50 pointer-events-none' : 'cursor-pointer'
+                }`}
+              >
+                <ImagePlus className="h-4 w-4" />
+                앨범에서 선택
+              </label>
+
+              <div className="ml-auto flex items-center gap-1 rounded-lg border border-[var(--hairline)] bg-[var(--paper)] p-0.5 text-[11.5px]">
+                <button
+                  type="button"
+                  onClick={() => setScanReplaceMeds(true)}
+                  className={`rounded-md px-2 py-1 font-semibold transition-colors cursor-pointer ${
+                    scanReplaceMeds ? 'bg-[var(--ink)] text-white' : 'text-[var(--ink-muted)]'
+                  }`}
+                >
+                  처방약 교체
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setScanReplaceMeds(false)}
+                  className={`rounded-md px-2 py-1 font-semibold transition-colors cursor-pointer ${
+                    !scanReplaceMeds ? 'bg-[var(--ink)] text-white' : 'text-[var(--ink-muted)]'
+                  }`}
+                >
+                  기존에 추가
+                </button>
+              </div>
+            </div>
+
+            {/* One-tap Live OCR Sample Prescriptions */}
+            <div className="mt-2.5 flex flex-wrap items-center gap-1.5 text-[11.5px] text-[var(--ink-muted)]">
+              <span className="font-medium">처방전이 없다면 샘플 사진으로 체험:</span>
+              <button
+                type="button"
+                disabled={scanLoading}
+                onClick={() => void handleSamplePrescription('bp-diabetes')}
+                className="inline-flex items-center gap-1 rounded-md border border-[var(--hairline-strong)] bg-[var(--paper)] px-2.5 py-1 font-semibold text-[var(--ink)] hover:border-[var(--ink)] hover:bg-white disabled:opacity-40 cursor-pointer"
+              >
+                <FileText className="h-3 w-3 text-[var(--pharmacy)]" />
+                혈압·당뇨·고지혈증 처방전
+              </button>
+              <button
+                type="button"
+                disabled={scanLoading}
+                onClick={() => void handleSamplePrescription('thyroid-antibiotic')}
+                className="inline-flex items-center gap-1 rounded-md border border-[var(--hairline-strong)] bg-[var(--paper)] px-2.5 py-1 font-semibold text-[var(--ink)] hover:border-[var(--ink)] hover:bg-white disabled:opacity-40 cursor-pointer"
+              >
+                <FileText className="h-3 w-3 text-[var(--pharmacy)]" />
+                갑상선·항생제 약봉투
+              </button>
+            </div>
+
+            {/* Live OCR Progress + Thumbnail Preview */}
+            {scanLoading && scanProgress && (
+              <div className="mt-3 flex items-center gap-3 rounded-lg border border-[var(--hairline)] bg-[var(--paper)] p-3">
+                {scanPreviewUrl && (
+                  <img
+                    src={scanPreviewUrl}
+                    alt="처방전 미리보기"
+                    className="h-14 w-20 shrink-0 rounded border border-[var(--hairline-strong)] object-cover"
+                  />
+                )}
+                <div className="min-w-0 flex-1">
+                  <div className="flex items-center justify-between gap-2 text-[12px] font-semibold text-[var(--ink)]">
+                    <span className="inline-flex items-center gap-1.5 truncate">
+                      <Loader2 className="h-3.5 w-3.5 shrink-0 animate-spin text-[var(--pharmacy)]" />
+                      {scanProgress.stage}
+                    </span>
+                    <span className="font-mono-num shrink-0 text-[var(--pharmacy)]">
+                      {scanProgress.pct}%
+                    </span>
+                  </div>
+                  <div className="mt-1.5 h-1.5 w-full overflow-hidden rounded-full bg-[var(--hairline)]">
+                    <div
+                      className="h-full rounded-full bg-[var(--pharmacy)] transition-all duration-200"
+                      style={{ width: `${scanProgress.pct}%` }}
+                    />
+                  </div>
+                </div>
+              </div>
             )}
+
+            {/* Scan Result Confirmation Chips (Auto-applied!) */}
+            {scanFeedback && (
+              <div
+                className={`mt-3 rounded-lg border p-3 text-[12.5px] ${
+                  scanFeedback.kind === 'ok'
+                    ? 'border-[#b9dbc9] bg-[var(--pharmacy-soft)] text-[var(--ink)]'
+                    : 'border-[#e4b6ae] bg-[var(--vermilion-soft)] text-[var(--vermilion)]'
+                }`}
+              >
+                <div className="flex flex-wrap items-start justify-between gap-2">
+                  <p className="font-semibold">{scanFeedback.msg}</p>
+                  {scanFeedback.kind === 'ok' && (
+                    <button
+                      type="button"
+                      onClick={() =>
+                        document
+                          .getElementById('clock-workbench')
+                          ?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+                      }
+                      className="inline-flex shrink-0 items-center gap-1 rounded bg-[var(--ink)] px-2.5 py-1 text-[11px] font-semibold text-white cursor-pointer"
+                    >
+                      24시간 시계 보기
+                      <ArrowUpRight className="h-3 w-3" />
+                    </button>
+                  )}
+                </div>
+
+                {scanResult &&
+                  (scanResult.detectedMeds.length > 0 || scanResult.detectedItems.length > 0) && (
+                    <div className="mt-2.5 flex flex-wrap gap-1.5">
+                      {scanResult.detectedMeds.map((m) => (
+                        <span
+                          key={m.medId}
+                          className="inline-flex items-center gap-1.5 rounded-md border border-[#b9dbc9] bg-white px-2.5 py-1 text-[11.5px] text-[var(--ink)]"
+                        >
+                          <span className="font-bold text-[var(--pharmacy)]">
+                            {m.matchedToken}
+                          </span>
+                          <span className="text-[var(--ink-subtle)]">→</span>
+                          <span className="font-semibold">{m.medName.split(' (')[0]}</span>
+                          <span className="font-mono-num text-[10.5px] text-[var(--ink-subtle)]">
+                            ({m.timingLabel})
+                          </span>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setMedIds((prev) => prev.filter((id) => id !== m.medId));
+                              setScanResult((prev) =>
+                                prev
+                                  ? {
+                                      ...prev,
+                                      detectedMeds: prev.detectedMeds.filter(
+                                        (x) => x.medId !== m.medId
+                                      ),
+                                    }
+                                  : null
+                              );
+                            }}
+                            className="ml-0.5 rounded p-0.5 text-[var(--ink-subtle)] hover:bg-[var(--parchment)] hover:text-[var(--ink)] cursor-pointer"
+                            aria-label={`${m.medName} 제외`}
+                          >
+                            <X className="h-3 w-3" />
+                          </button>
+                        </span>
+                      ))}
+                      {scanResult.detectedItems.map((it) => (
+                        <span
+                          key={it.itemId}
+                          className="inline-flex items-center gap-1.5 rounded-md border border-[var(--hairline-strong)] bg-white px-2.5 py-1 text-[11.5px] text-[var(--ink)]"
+                        >
+                          <span className="font-semibold">{it.name}</span>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setItemIds((prev) => prev.filter((id) => id !== it.itemId));
+                              setScanResult((prev) =>
+                                prev
+                                  ? {
+                                      ...prev,
+                                      detectedItems: prev.detectedItems.filter(
+                                        (x) => x.itemId !== it.itemId
+                                      ),
+                                    }
+                                  : null
+                              );
+                            }}
+                            className="ml-0.5 rounded p-0.5 text-[var(--ink-subtle)] hover:bg-[var(--parchment)] hover:text-[var(--ink)] cursor-pointer"
+                            aria-label={`${it.name} 제외`}
+                          >
+                            <X className="h-3 w-3" />
+                          </button>
+                        </span>
+                      ))}
+                    </div>
+                  )}
+
+                {scanResult && scanResult.unmatchedDrugCandidates.length > 0 && (
+                  <p className="mt-2 text-[11.5px] text-[var(--ink-muted)]">
+                    기타 인식 약품(약사 확인 권장): {scanResult.unmatchedDrugCandidates.join(', ')}
+                  </p>
+                )}
+
+                {scanResult && scanResult.extractedText && (
+                  <div className="mt-2">
+                    <button
+                      type="button"
+                      onClick={() => setScanRawOpen((v) => !v)}
+                      className="text-[11px] font-semibold text-[var(--ink-muted)] underline underline-offset-2 cursor-pointer"
+                    >
+                      {scanRawOpen ? '판독 원문 접기' : '판독 원문 보기'}
+                    </button>
+                    {scanRawOpen && (
+                      <pre className="mt-1.5 max-h-28 overflow-auto whitespace-pre-wrap rounded border border-[var(--hairline)] bg-white p-2 font-mono-num text-[11px] text-[var(--ink-muted)]">
+                        {scanResult.extractedText}
+                      </pre>
+                    )}
+                  </div>
+                )}
+              </div>
+            )}
+
+            {/* Text Paste Alternative */}
+            <form onSubmit={handleTextScan} className="mt-3 flex gap-2 border-t border-[var(--hairline)] pt-3">
+              <input
+                type="text"
+                value={scanText}
+                onChange={(e) => setScanText(e.target.value)}
+                placeholder="약국 앱·문자 약품명 붙여넣기 (예: 노바스크정, 글루코파지, 타이레놀)"
+                className="min-w-0 flex-1 rounded-lg border border-[var(--hairline-strong)] bg-[var(--paper)] px-3 py-2 text-[12.5px] text-[var(--ink)] focus:border-[var(--ink)] focus:bg-white focus:outline-none"
+              />
+              <button
+                type="submit"
+                disabled={scanLoading || !scanText.trim()}
+                className="inline-flex shrink-0 items-center gap-1 rounded-lg bg-[var(--ink)] px-3.5 py-2 text-[12px] font-semibold text-white disabled:opacity-40 cursor-pointer"
+              >
+                {scanLoading && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
+                바로 적용
+              </button>
+            </form>
           </div>
         )}
       </section>
@@ -625,6 +987,10 @@ export default function WithPillWorkbench({
       <SymptomBriefPanel
         activeMedIds={medIds}
         weekStart={liveWeek}
+        onOpenPrescriptionScan={() => {
+          setScanOpen(true);
+          window.scrollTo({ top: 0, behavior: 'smooth' });
+        }}
         onToast={showToast}
         onApplyToClock={(nextMeds, nextItems, symptomLabel) => {
           setActivePresetId(null);

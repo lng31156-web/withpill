@@ -5,6 +5,7 @@ import { useState } from 'react';
 import {
   AlertOctagon,
   ArrowUpRight,
+  Camera,
   Clock,
   Copy,
   Download,
@@ -15,6 +16,7 @@ import {
   ShieldCheck,
   Stethoscope,
 } from 'lucide-react';
+import { PRESCRIPTION_MEDS } from '@/lib/dur-rules';
 import { SYMPTOM_EXAMPLES, type SymptomBriefResult } from '@/lib/symptom-advisor';
 import { buildSymptomShareText, renderSymptomBriefPng } from '@/lib/card-export';
 import { genRankCategoryUrl, genRankQuestionUrl } from '@/lib/withpill-types';
@@ -23,6 +25,7 @@ interface SymptomBriefPanelProps {
   activeMedIds: string[];
   weekStart: string;
   onApplyToClock: (medIds: string[], itemIds: string[], label: string) => void;
+  onOpenPrescriptionScan?: () => void;
   onToast: (msg: string) => void;
 }
 
@@ -41,6 +44,7 @@ export default function SymptomBriefPanel({
   activeMedIds,
   weekStart,
   onApplyToClock,
+  onOpenPrescriptionScan,
   onToast,
 }: SymptomBriefPanelProps) {
   const [symptomInput, setSymptomInput] = useState('');
@@ -48,6 +52,10 @@ export default function SymptomBriefPanel({
   const [slowNotice, setSlowNotice] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [brief, setBrief] = useState<SymptomBriefResult | null>(null);
+
+  const activeMedNames = activeMedIds
+    .map((id) => PRESCRIPTION_MEDS.find((m) => m.id === id)?.name.split(' (')[0])
+    .filter((x): x is string => Boolean(x));
 
   async function runSymptomAnalysis(text: string, overrideMeds?: string[]) {
     const clean = text.trim();
@@ -126,16 +134,42 @@ export default function SymptomBriefPanel({
       aria-labelledby="symptom-brief-heading"
     >
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <div className="flex items-center gap-2">
-          <Stethoscope className="h-4 w-4 text-[var(--pharmacy)]" strokeWidth={1.9} />
+        <div className="flex items-center gap-2 min-w-0">
+          <Stethoscope className="h-4 w-4 shrink-0 text-[var(--pharmacy)]" strokeWidth={1.9} />
           <h2 id="symptom-brief-heading" className="text-[15px] font-bold text-[var(--ink)]">
             증상으로 약국 상담표 만들기
           </h2>
         </div>
-        <span className="font-mono-num text-[11px] text-[var(--ink-subtle)]">
-          GenRank {weekStart} × 식약처 DUR
-        </span>
+        <div className="flex items-center gap-2">
+          {onOpenPrescriptionScan && (
+            <button
+              type="button"
+              onClick={onOpenPrescriptionScan}
+              className="inline-flex items-center gap-1 rounded-md border border-[#b9dbc9] bg-[var(--pharmacy-soft)] px-2.5 py-1 text-[11.5px] font-semibold text-[var(--pharmacy)] hover:bg-[#dfeee6] cursor-pointer"
+            >
+              <Camera className="h-3.5 w-3.5" strokeWidth={1.9} />
+              처방전 사진 적용
+            </button>
+          )}
+          <span className="hidden sm:inline font-mono-num text-[11px] text-[var(--ink-subtle)]">
+            GenRank {weekStart} × 식약처 DUR
+          </span>
+        </div>
       </div>
+
+      {activeMedNames.length > 0 && (
+        <div className="mt-2 flex flex-wrap items-center gap-1.5 text-[11.5px] text-[var(--ink-muted)]">
+          <span className="font-semibold text-[var(--ink)]">반영 중인 처방약:</span>
+          {activeMedNames.map((name) => (
+            <span
+              key={name}
+              className="rounded border border-[var(--hairline-strong)] bg-white px-2 py-0.5 font-medium text-[var(--ink)]"
+            >
+              {name}
+            </span>
+          ))}
+        </div>
+      )}
 
       <form onSubmit={handleSubmit} className="mt-2.5 flex flex-col gap-2 sm:flex-row">
         <input
@@ -144,7 +178,7 @@ export default function SymptomBriefPanel({
           onChange={(e) => setSymptomInput(e.target.value)}
           placeholder="예: 혈압약 먹는데 코가 막히고 두통이 심해요"
           maxLength={400}
-          className="flex-1 rounded-lg border border-[var(--hairline-strong)] bg-[var(--paper)] px-3.5 py-2 text-[13.5px] text-[var(--ink)] placeholder:text-[var(--ink-subtle)] focus:border-[var(--ink)] focus:bg-white focus:outline-none"
+          className="min-w-0 flex-1 rounded-lg border border-[var(--hairline-strong)] bg-[var(--paper)] px-3.5 py-2 text-[13.5px] text-[var(--ink)] placeholder:text-[var(--ink-subtle)] focus:border-[var(--ink)] focus:bg-white focus:outline-none"
           aria-label="증상 및 복용 중인 약 입력"
         />
         <button

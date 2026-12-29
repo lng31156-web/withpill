@@ -47,7 +47,7 @@ GenRank API v2에서 건강·상비약·영양제·보충제·숙취해소제·�
 1. **증상으로 약국 상담표 만들기 (`/api/withpill/symptom`, `lib/symptom-advisor.ts`, `components/SymptomBriefPanel.tsx`)**: *"혈압약 먹는데 코가 막히고 두통이 심해요"*, *"어제 회식 후 두통이 심해요"*처럼 자연어로 말하면 해당 증상의 GenRank 실측 질문과 상위 추천 제품을 내 처방약·음주 조건 × 식약처 DUR 기준으로 역검열합니다. **피하기·주의**와 **우선 문의 안전 후보**를 분리하고, **약국 카운터 상담 카드(`.png`) 저장**, **안전 후보 24시간 시계 원클릭 적용**, **응급 적신호(흉통·혈변·39℃ 고열 등) 시 상비약 추천 중단 및 119 안내**를 수행합니다.
 2. **24시간 원형 복약 충돌 시계 (`components/PillClockDial.tsx`, `lib/pill-clock.ts`)**: 기상·식사·취침 리듬 위에 처방약과 AI 추천 제품의 복용 시각을 배치하고, 충돌 쌍을 시계 내부 호(Chord)로 시각화합니다. 노드를 눌러 1시간 단위로 조정하거나 **「안전 시간표로 자동 띄우기」**로 간격 충돌을 즉시 해소합니다.
 3. **숨은 성분 누적 계기판**: 아세트아미노펜(타이레놀 500mg + 판피린큐/판콜 300mg, 일일 한도 4,000mg / 음주 시 경고)과 카페인(커피·에너지음료·감기약 합산, 일일 권고 400mg)을 자동 합산합니다.
-4. **약봉투 촬영 & 텍스트 스캔 (`/api/withpill/scan`)**: 스마트폰 카메라로 약봉투를 촬영(Gemini Vision 선택 연동)하거나 약품명을 붙여넣어 약통에 자동 반영합니다.
+4. **처방전 · 약봉투 사진 찍고 복용약 바로 적용 (`lib/prescription-ocr.ts`, `lib/prescription-parser.ts`, `/api/withpill/scan`)**: 스마트폰 카메라로 처방전·약봉투를 찍거나 앨범에서 사진을 고르면 **기기 내 비공개 한글 OCR(`tesseract.js` `kor+eng`)**로 사진이 외부 서버로 전송되지 않은 채 약품명(한국 다빈도 처방약·성분명 180종+ 사전 및 1글자 오타 보정)과 복용 시각(기상 공복·아침 식후·저녁·취침 전)을 판독해 **24시간 복약 시계와 증상 상담표에 즉시 반영**합니다. (서버 `GEMINI_API_KEY` 설정 시 AI 비전 자동 업그레이드 · 데스크톱용 샘플 처방전 체험 2종 내장)
 5. **결과에서 바로 이어지는 다음 행동 & 재방문 루프**:
    - **매일 반복 복약 알람(`.ics`) 다운로드**: RFC 5545 `RRULE:FREQ=DAILY` 캘린더 파일 생성.
    - **약사·부모님 전달용 안전 카드(`.png`) 저장**: 브라우저 Canvas로 1080×1350 복약 점검표 이미지 즉시 저장 (`lib/card-export.ts`).
@@ -102,7 +102,7 @@ GenRank API v2에서 건강·상비약·영양제·보충제·숙취해소제·�
 | **빈 검색 결과** | `"일치하는 제품이 없습니다"` 안내 + `"목록으로"` 복귀 버튼 | `components/WithPillWorkbench.tsx` |
 | **느린 응답 (>1.5초)** | `"GenRank 실시간 검색 중…"` / `"GenRank 증상 답변과 DUR 규칙을 대조하는 중…"` 진행 안내 | `components/WithPillWorkbench.tsx`, `components/SymptomBriefPanel.tsx` |
 | **API 오류 / 429 한도 초과** | 오류 메시지 + **`재시도`** 버튼 노출, 429 시 `Retry-After` 안내 및 동기화 카탈로그 폴백 | `lib/genrank-live.ts`, `components/WithPillWorkbench.tsx`, `components/SymptomBriefPanel.tsx` |
-| **OCR 미설정 / 사진 실패** | `503` 시 텍스트 약품명 입력 및 1탭 선택으로 즉시 대체 안내 | `app/api/withpill/scan/route.ts` |
+| **서버 비전 키 미설정 / 저화질 사진** | 서버 비전 키 없이도 브라우저 내 **기기 비공개 한글 OCR**로 자동 판독, 인식 실패 시 원문 보기·텍스트 붙여넣기·1탭 선택 즉시 안내 | `lib/prescription-ocr.ts`, `components/WithPillWorkbench.tsx` |
 
 ---
 
