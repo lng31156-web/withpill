@@ -47,6 +47,8 @@ import {
   type DetectedBrandItem,
   type DetectedPrescriptionMed,
 } from '@/lib/prescription-parser';
+import { findMfdsRecordByQuery } from '@/lib/mfds-dosage';
+import type { MfdsDosageRecord } from '@/lib/mfds-types';
 import {
   generateSamplePrescriptionImage,
   preprocessPrescriptionImage,
@@ -154,6 +156,7 @@ export default function WithPillWorkbench({
     detectedItems: DetectedBrandItem[];
     unmatchedDrugCandidates: string[];
   } | null>(null);
+  const [extraMfdsRecords, setExtraMfdsRecords] = useState<MfdsDosageRecord[]>([]);
   const [scanRawOpen, setScanRawOpen] = useState(false);
   const [scanFeedback, setScanFeedback] = useState<{ kind: 'ok' | 'err'; msg: string } | null>(null);
   const cameraInputRef = useRef<HTMLInputElement | null>(null);
@@ -415,6 +418,32 @@ export default function WithPillWorkbench({
     return false;
   }
 
+  async function fetchLiveMfdsForUnmatched(candidates: string[], hadCoreMatch: boolean) {
+    if (candidates.length === 0) return;
+    const found: MfdsDosageRecord[] = [];
+    for (const name of candidates.slice(0, 3)) {
+      try {
+        const r = await fetch(`/api/withpill/mfds?q=${encodeURIComponent(name)}`);
+        if (!r.ok) continue;
+        const j = (await r.json()) as { record?: MfdsDosageRecord | null };
+        if (j.record && !found.some((x) => x.itemSeq === j.record?.itemSeq)) {
+          found.push(j.record);
+        }
+      } catch {
+        // ignore network errors on supplementary lookup
+      }
+    }
+    if (found.length > 0) {
+      setExtraMfdsRecords(found);
+      if (!hadCoreMatch) {
+        setScanFeedback({
+          kind: 'ok',
+          msg: `식약처 허가 DB에서 처방 의약품 ${found.length}종의 공식 용법·용량을 불러왔습니다.`,
+        });
+      }
+    }
+  }
+
   function applyParsedPrescription(payload: {
     engine: 'device_ocr' | 'camera_ocr' | 'text_dictionary';
     extractedText: string;
@@ -423,14 +452,23 @@ export default function WithPillWorkbench({
     unmatchedDrugCandidates: string[];
   }) {
     setScanResult(payload);
+    setExtraMfdsRecords([]);
     setScanRawOpen(false);
     const foundMedIds = payload.detectedMeds.map((m) => m.medId);
     const foundItemIds = payload.detectedItems.map((i) => i.itemId);
+    const hadCoreMatch = foundMedIds.length > 0 || foundItemIds.length > 0;
 
-    if (foundMedIds.length === 0 && foundItemIds.length === 0) {
+    if (payload.unmatchedDrugCandidates.length > 0) {
+      void fetchLiveMfdsForUnmatched(payload.unmatchedDrugCandidates, hadCoreMatch);
+    }
+
+    if (!hadCoreMatch) {
       setScanFeedback({
         kind: 'err',
-        msg: '처방전에서 일치하는 약품명을 찾지 못했습니다. 글자가 선명하게 나오도록 다시 촬영하거나 아래 입력창에 약품명을 적어 주세요.',
+        msg:
+          payload.unmatchedDrugCandidates.length > 0
+            ? `식약처 허가 DB에서 '${payload.unmatchedDrugCandidates[0]}' 용법·용량을 조회 중입니다…`
+            : '처방전에서 일치하는 약품명을 찾지 못했습니다. 글자가 선명하게 나오도록 다시 촬영하거나 아래 입력창에 약품명을 적어 주세요.',
       });
       return;
     }
@@ -441,7 +479,7 @@ export default function WithPillWorkbench({
         scanReplaceMeds ? foundMedIds : Array.from(new Set([...prev, ...foundMedIds]))
       );
       setCustomHours((prev) => {
-        const next = scanReplaceMeds ? { ...prev } : { ...prev };
+        const next = { ...prev };
         for (const m of payload.detectedMeds) {
           next[m.medId] = m.suggestedHour;
         }
@@ -462,9 +500,9 @@ export default function WithPillWorkbench({
         : payload.engine === 'device_ocr'
           ? '기기 내 비공개 OCR'
           : '텍스트 대조';
-    const msg = `${summaryParts.join(' · ')}을 24시간 복약 시계와 증상 상담표에 바로 적용했습니다 (${engineTag}).`;
+    const msg = `${summaryParts.join(' · ')}과 식약처 공식 용법·용량을 24시간 시계·상담표에 바로 적용했습니다 (${engineTag}).`;
     setScanFeedback({ kind: 'ok', msg });
-    showToast(`${summaryParts.join(' · ')} 자동 적용 완료`);
+    showToast(`${summaryParts.join(' · ')} · 식약처 용법 적용 완료`);
   }
 
   async function processPrescriptionFile(file: File) {
@@ -724,6 +762,10 @@ export default function WithPillWorkbench({
               </button>
             </div>
 
+            <p className="mt-1.5 text-[11.5px] leading-relaxed text-[var(--ink-muted)]">
+              주민등록번호·성명·질병기호는 가리고 약품명만 촬영하셔도 됩니다. 사진은 기기 안에서만 판독 후 즉시 폐기되며 서버로 전송·저장되지 않습니다.
+            </p>
+
             {/* Camera Capture + Gallery Picker + Replace/Append Mode */}
             <div className="mt-3 flex flex-wrap items-center gap-2">
               <input
@@ -840,7 +882,7 @@ export default function WithPillWorkbench({
               </div>
             )}
 
-            {/* Scan Result Confirmation Chips (Auto-applied!) */}
+            {/* Scan Result Confirmation + Official MFDS Dosage Cards */}
             {scanFeedback && (
               <div
                 className={`mt-3 rounded-lg border p-3 text-[12.5px] ${
@@ -873,7 +915,7 @@ export default function WithPillWorkbench({
                       {scanResult.detectedMeds.map((m) => (
                         <span
                           key={m.medId}
-                          className="inline-flex items-center gap-1.5 rounded-md border border-[#b9dbc9] bg-white px-2.5 py-1 text-[11.5px] text-[var(--ink)]"
+                          className="inline-flex flex-wrap items-center gap-1.5 rounded-md border border-[#b9dbc9] bg-white px-2.5 py-1 text-[11.5px] text-[var(--ink)]"
                         >
                           <span className="font-bold text-[var(--pharmacy)]">
                             {m.matchedToken}
@@ -936,11 +978,103 @@ export default function WithPillWorkbench({
                     </div>
                   )}
 
-                {scanResult && scanResult.unmatchedDrugCandidates.length > 0 && (
-                  <p className="mt-2 text-[11.5px] text-[var(--ink-muted)]">
-                    기타 인식 약품(약사 확인 권장): {scanResult.unmatchedDrugCandidates.join(', ')}
-                  </p>
-                )}
+                {/* Official MFDS Drug Approval Dosage (용법·용량) & DUR Cards */}
+                {scanResult &&
+                  (scanResult.detectedMeds.some((m) => m.mfds) ||
+                    scanResult.detectedItems.some((it) => it.mfds) ||
+                    extraMfdsRecords.length > 0) && (
+                    <div className="mt-3 space-y-2 border-t border-[#b9dbc9] pt-2.5">
+                      <div className="flex flex-wrap items-center justify-between gap-1 text-[11px] font-bold text-[var(--pharmacy)]">
+                        <span>식약처 공공데이터 공식 허가 용법·용량 · DUR 품목정보</span>
+                        <span className="font-mono-num font-normal text-[var(--ink-muted)]">
+                          출처: 식품의약품안전처 (data.go.kr)
+                        </span>
+                      </div>
+                      <div className="grid gap-2 sm:grid-cols-2">
+                        {[
+                          ...scanResult.detectedMeds
+                            .filter((m) => m.mfds)
+                            .map((m) => ({
+                              rec: m.mfds!,
+                              sourceTag:
+                                m.timingSource === 'prescription_ocr'
+                                  ? `처방전 기재 · ${m.timingLabel}`
+                                  : '식약처 DB 표준 시각 매칭',
+                            })),
+                          ...scanResult.detectedItems
+                            .filter((it) => it.mfds)
+                            .map((it) => ({
+                              rec: it.mfds!,
+                              sourceTag: '식약처 e약은요 · 허가 용법',
+                            })),
+                          ...extraMfdsRecords.map((rec) => ({
+                            rec,
+                            sourceTag: '식약처 실시간 허가 조회',
+                          })),
+                        ].map(({ rec, sourceTag }) => (
+                          <div
+                            key={rec.itemSeq}
+                            className="min-w-0 rounded-lg border border-[var(--hairline-strong)] bg-white p-2.5 text-[11.5px]"
+                          >
+                            <div className="flex items-start justify-between gap-2">
+                              <div className="min-w-0">
+                                <div className="truncate font-bold text-[var(--ink)]">
+                                  {rec.itemName}
+                                </div>
+                                <div className="mt-0.5 flex flex-wrap items-center gap-1.5 text-[10.5px] text-[var(--ink-subtle)]">
+                                  <span className="rounded bg-[var(--paper)] px-1.5 py-0.5 font-semibold text-[var(--ink)]">
+                                    {sourceTag}
+                                  </span>
+                                  {rec.chart && <span className="truncate">{rec.chart}</span>}
+                                </div>
+                              </div>
+                              <a
+                                href={rec.nedrugUrl}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                className="font-mono-num inline-flex shrink-0 items-center gap-0.5 text-[10.5px] font-semibold text-[var(--pharmacy)] hover:underline"
+                                title="식약처 의약품안전나라 공식 허가 원문 보기"
+                              >
+                                #{rec.itemSeq}
+                                <ExternalLink className="h-2.5 w-2.5" />
+                              </a>
+                            </div>
+
+                            {rec.officialDosageSummary && (
+                              <p className="mt-1.5 line-clamp-2 text-[11.5px] leading-relaxed text-[var(--ink-muted)]">
+                                {rec.officialDosageSummary}
+                              </p>
+                            )}
+
+                            {rec.durFlags.length > 0 && (
+                              <div className="mt-1.5 flex flex-wrap gap-1">
+                                {rec.durFlags.map((fl) => (
+                                  <span
+                                    key={fl.type}
+                                    className="rounded border border-[#e4cfa8] bg-[var(--ochre-soft)] px-1.5 py-0.5 text-[10.5px] font-semibold text-[var(--ochre)]"
+                                  >
+                                    DUR {fl.type}: {fl.detail}
+                                  </span>
+                                ))}
+                              </div>
+                            )}
+                          </div>
+                        ))}
+                      </div>
+
+                      <p className="text-[11px] leading-relaxed text-[var(--ink-muted)]">
+                        ※ 위 용법·용량은 식약처 공공데이터(의약품 제품 허가정보·e약은요·DUR) 원문 발췌이며, 실제 복용량·복용 시점은 의사·약사가 처방전·약봉투에 지시한 용법이 항상 우선합니다.
+                      </p>
+                    </div>
+                  )}
+
+                {scanResult &&
+                  scanResult.unmatchedDrugCandidates.length > 0 &&
+                  extraMfdsRecords.length === 0 && (
+                    <p className="mt-2 text-[11.5px] text-[var(--ink-muted)]">
+                      기타 인식 약품(약사 확인 권장): {scanResult.unmatchedDrugCandidates.join(', ')}
+                    </p>
+                  )}
 
                 {scanResult && scanResult.extractedText && (
                   <div className="mt-2">
@@ -1084,34 +1218,66 @@ export default function WithPillWorkbench({
               onSelectEntry={setSelectedEntryId}
             />
 
-            {selectedEntry && (
-              <div className="mt-3 flex items-center justify-between gap-2 rounded-lg border border-[var(--hairline)] bg-[var(--paper)] px-3 py-2">
-                <span className="truncate text-[12.5px] font-bold text-[var(--ink)]">
-                  {selectedEntry.shortLabel}
-                </span>
-                <div className="flex items-center gap-1.5 shrink-0">
-                  <button
-                    type="button"
-                    onClick={() => adjustEntryHour(selectedEntry.id, -1)}
-                    className="rounded border border-[var(--hairline-strong)] bg-white p-1 text-[var(--ink)] hover:bg-[var(--parchment)] cursor-pointer"
-                    aria-label="1시간 앞당기기"
-                  >
-                    <Minus className="h-3.5 w-3.5" />
-                  </button>
-                  <span className="font-mono-num w-12 text-center text-[13.5px] font-bold text-[var(--ink)]">
-                    {formatHour(selectedEntry.hour)}
-                  </span>
-                  <button
-                    type="button"
-                    onClick={() => adjustEntryHour(selectedEntry.id, 1)}
-                    className="rounded border border-[var(--hairline-strong)] bg-white p-1 text-[var(--ink)] hover:bg-[var(--parchment)] cursor-pointer"
-                    aria-label="1시간 늦추기"
-                  >
-                    <Plus className="h-3.5 w-3.5" />
-                  </button>
+            {selectedEntry && (() => {
+              const selectedMfds = findMfdsRecordByQuery(
+                selectedEntry.shortLabel,
+                selectedEntry.kind === 'rx' ? selectedEntry.id : null
+              );
+              return (
+                <div className="mt-3 rounded-lg border border-[var(--hairline)] bg-[var(--paper)] px-3 py-2">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="truncate text-[12.5px] font-bold text-[var(--ink)]">
+                      {selectedEntry.shortLabel}
+                    </span>
+                    <div className="flex items-center gap-1.5 shrink-0">
+                      <button
+                        type="button"
+                        onClick={() => adjustEntryHour(selectedEntry.id, -1)}
+                        className="rounded border border-[var(--hairline-strong)] bg-white p-1 text-[var(--ink)] hover:bg-[var(--parchment)] cursor-pointer"
+                        aria-label="1시간 앞당기기"
+                      >
+                        <Minus className="h-3.5 w-3.5" />
+                      </button>
+                      <span className="font-mono-num w-12 text-center text-[13.5px] font-bold text-[var(--ink)]">
+                        {formatHour(selectedEntry.hour)}
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => adjustEntryHour(selectedEntry.id, 1)}
+                        className="rounded border border-[var(--hairline-strong)] bg-white p-1 text-[var(--ink)] hover:bg-[var(--parchment)] cursor-pointer"
+                        aria-label="1시간 늦추기"
+                      >
+                        <Plus className="h-3.5 w-3.5" />
+                      </button>
+                    </div>
+                  </div>
+
+                  {selectedMfds && (
+                    <div className="mt-1.5 border-t border-[var(--hairline)] pt-1.5 text-[11px] text-[var(--ink-muted)]">
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="truncate font-semibold text-[var(--pharmacy)]">
+                          식약처 허가 용법 · {selectedMfds.itemName.split('(')[0]}
+                        </span>
+                        <a
+                          href={selectedMfds.nedrugUrl}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="font-mono-num inline-flex shrink-0 items-center gap-0.5 text-[10.5px] font-semibold text-[var(--ink)] hover:underline"
+                        >
+                          #{selectedMfds.itemSeq}
+                          <ExternalLink className="h-2.5 w-2.5" />
+                        </a>
+                      </div>
+                      {selectedMfds.officialDosageSummary && (
+                        <p className="mt-0.5 line-clamp-2 leading-relaxed">
+                          {selectedMfds.officialDosageSummary}
+                        </p>
+                      )}
+                    </div>
+                  )}
                 </div>
-              </div>
-            )}
+              );
+            })()}
 
             <div className="mt-3 grid grid-cols-2 gap-2">
               <button

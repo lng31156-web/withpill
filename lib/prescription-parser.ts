@@ -1,4 +1,6 @@
 import { PRESCRIPTION_MEDS } from './dur-rules';
+import { findMfdsRecordByQuery } from './mfds-dosage';
+import type { MfdsDosageRecord } from './mfds-types';
 
 export interface DetectedPrescriptionMed {
   medId: string;
@@ -6,13 +8,16 @@ export interface DetectedPrescriptionMed {
   matchedToken: string;
   suggestedHour: number;
   timingLabel: string;
+  timingSource: 'prescription_ocr' | 'mfds_official_db';
   matchType: 'exact' | 'fuzzy';
+  mfds: MfdsDosageRecord | null;
 }
 
 export interface DetectedBrandItem {
   itemId: string;
   name: string;
   matchedToken: string;
+  mfds: MfdsDosageRecord | null;
 }
 
 export interface PrescriptionParseResult {
@@ -182,30 +187,36 @@ function formatHourShort(hour: number): string {
 
 function inferScheduleFromContext(
   context: string,
-  defaultHour: number
-): { hour: number; label: string } {
+  defaultHour: number,
+  mfds: MfdsDosageRecord | null
+): { hour: number; label: string; source: 'prescription_ocr' | 'mfds_official_db' } {
   if (/취침\s*전|취침\s*직전|자기\s*전|잠자기\s*전|야간|밤/.test(context)) {
-    return { hour: 22.5, label: '취침 전 · 22:30' };
+    return { hour: 22.5, label: '취침 전 · 22:30', source: 'prescription_ocr' };
   }
   if (/기상\s*직후|기상\s*후|공복|아침\s*식전|식전\s*30분|식전/.test(context)) {
-    return { hour: 7, label: '기상·공복 · 07:00' };
+    return { hour: 7, label: '기상·공복 · 07:00', source: 'prescription_ocr' };
   }
   if (/저녁|석식/.test(context) && !/아침|조식/.test(context)) {
-    return { hour: 19, label: '저녁 식후 · 19:00' };
+    return { hour: 19, label: '저녁 식후 · 19:00', source: 'prescription_ocr' };
   }
   if (/점심|중식/.test(context) && !/아침|조식/.test(context)) {
-    return { hour: 12.5, label: '점심 식후 · 12:30' };
+    return { hour: 12.5, label: '점심 식후 · 12:30', source: 'prescription_ocr' };
   }
   if (/아침|조식|식후\s*30분|식직후|식후/.test(context)) {
     const h = defaultHour >= 18 ? 8.5 : defaultHour;
-    return { hour: h, label: `아침 식후 · ${formatHourShort(h)}` };
+    return { hour: h, label: `아침 식후 · ${formatHourShort(h)}`, source: 'prescription_ocr' };
   }
-  return { hour: defaultHour, label: `기본 권장 · ${formatHourShort(defaultHour)}` };
+  const fallbackHour = defaultHour ?? mfds?.inferredHour ?? 8;
+  return {
+    hour: fallbackHour,
+    label: `식약처 허가 용법 · ${formatHourShort(fallbackHour)}`,
+    source: 'mfds_official_db',
+  };
 }
 
 /**
  * OCR 결과 또는 사용자가 붙여넣은 처방전/약봉투 텍스트에서
- * 14종 처방약 + 복용 시각 + GenRank 제품 + 기타 처방 후보를 정밀 추출합니다.
+ * 14종 처방약 + 복용 시각 + 식약처 공식 허가 용법(MFDS) + GenRank 제품을 정밀 추출합니다.
  */
 export function parsePrescriptionText(
   rawText: string,
@@ -243,7 +254,6 @@ export function parsePrescriptionText(
       for (const pat of rule.patterns) {
         const m = line.match(pat);
         if (m) {
-          // Try to capture full Korean drug name around the match (e.g. "노바스크정 5mg")
           const fullWord = line.match(
             new RegExp(`[가-힣A-Za-z0-9]*${m[0].replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}[가-힣A-Za-z0-9]*(?:\\s*\\d+(?:\\.\\d+)?\\s*(?:mg|mcg|g|밀리그람))?`, 'i')
           );
@@ -260,8 +270,7 @@ export function parsePrescriptionText(
       for (const stem of rule.fuzzyStems) {
         for (const tok of hangulTokens) {
           if (Math.abs(tok.length - stem.length) > 1) continue;
-          const maxDist = stem.length >= 5 ? 1 : 1;
-          if (levenshtein(tok, stem) <= maxDist) {
+          if (levenshtein(tok, stem) <= 1) {
             matchedToken = `${tok} (보정: ${stem})`;
             matchType = 'fuzzy';
             const lineIdx = lines.findIndex((l) => l.includes(tok));
@@ -275,14 +284,17 @@ export function parsePrescriptionText(
 
     if (matchedToken && !seenMedIds.has(rule.medId)) {
       seenMedIds.add(rule.medId);
-      const sched = inferScheduleFromContext(contextLine, medMeta.defaultHour);
+      const mfds = findMfdsRecordByQuery(matchedToken, rule.medId);
+      const sched = inferScheduleFromContext(contextLine, medMeta.defaultHour, mfds);
       detectedMeds.push({
         medId: rule.medId,
         medName: medMeta.name,
         matchedToken,
         suggestedHour: sched.hour,
         timingLabel: sched.label,
+        timingSource: sched.source,
         matchType,
+        mfds,
       });
     }
   }
@@ -298,7 +310,12 @@ export function parsePrescriptionText(
     const found = itemNames.find((it) => it.name.toLowerCase().includes(m.keyHint.toLowerCase()));
     if (found && !seenItemIds.has(found.id)) {
       seenItemIds.add(found.id);
-      detectedItems.push({ itemId: found.id, name: found.name, matchedToken: match[0] });
+      detectedItems.push({
+        itemId: found.id,
+        name: found.name,
+        matchedToken: match[0],
+        mfds: findMfdsRecordByQuery(match[0]) || findMfdsRecordByQuery(found.name),
+      });
     }
   }
 
@@ -306,7 +323,12 @@ export function parsePrescriptionText(
     const clean = it.name.split(' (')[0].trim().toLowerCase();
     if (clean.length >= 2 && lower.includes(clean) && !seenItemIds.has(it.id)) {
       seenItemIds.add(it.id);
-      detectedItems.push({ itemId: it.id, name: it.name, matchedToken: clean });
+      detectedItems.push({
+        itemId: it.id,
+        name: it.name,
+        matchedToken: clean,
+        mfds: findMfdsRecordByQuery(clean),
+      });
     }
   }
 

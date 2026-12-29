@@ -57,9 +57,8 @@ export default function SiteFooter() {
           </div>
         </div>
 
-        <p className="mt-3 border-t border-[var(--hairline)] pt-3 text-[11px] text-[var(--ink-subtle)]">
-          참고용 정보이며 의사·약사의 진료와 복약지도를 대신하지 않습니다. 복용 중인 처방약을 임의로 중단·변경하지
-          마세요.
+        <p className="mt-3 border-t border-[var(--hairline)] pt-3 text-[11px] leading-relaxed text-[var(--ink-subtle)]">
+          본 서비스는 보건복지부 「비의료 건강관리서비스 가이드라인」을 준수하여 식품의약품안전처 공공데이터(의약품 제품 허가정보 · e약은요 · DUR 품목/성분정보)와 약학정보원의 객관적 기준을 출처와 함께 단순 안내하며, 의사·약사의 진단·처방·복약지도를 대신하지 않습니다. 복용 중인 처방약을 임의로 중단·변경하지 마세요. 처방전·약봉투 사진은 기기 내에서만 판독 후 즉시 폐기되며 서버로 전송·저장되지 않습니다.
         </p>
       </div>
     </footer>
