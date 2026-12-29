@@ -49,6 +49,7 @@ import {
   type WithPillDataBundle,
 } from '@/lib/withpill-types';
 import PillClockDial from './PillClockDial';
+import SymptomBriefPanel from './SymptomBriefPanel';
 
 const STORAGE_KEY = 'withpill_saved_cabinet_v1';
 
@@ -712,6 +713,32 @@ export default function WithPillWorkbench({
           </div>
         )}
       </section>
+
+      {/* SYMPTOM -> GENRANK DUR FILTER -> PHARMACY BRIEF DELIVERABLE */}
+      <SymptomBriefPanel
+        activeMedIds={medIds}
+        weekStart={liveSyncInfo.week}
+        onToast={showToast}
+        onApplyToClock={(nextMeds, nextItems, symptomLabel) => {
+          setActivePresetId(null);
+          setMedIds(nextMeds);
+          setItemIds(nextItems);
+          const resolved = nextItems
+            .map((id) => itemMap.get(id))
+            .filter((x): x is GenRankRankedBrand => Boolean(x));
+          const freshEntries = buildClockEntries(nextMeds, resolved, rhythm, {});
+          const spaced = autoSpaceSchedule(freshEntries, rhythm, bundleLite);
+          const nextHourMap: Record<string, number> = {};
+          for (const e of spaced.entries) nextHourMap[e.id] = e.hour;
+          setCustomHours(nextHourMap);
+          setSelectedEntryId(null);
+          setAutoSpacedBanner(
+            `'${symptomLabel}' 증상 판독 결과 중 충돌 제품을 제외하고 안전 후보만 24시간 시계에 배치했습니다.`
+          );
+          showToast('안전 후보만 24시간 복약 시계에 적용했습니다.');
+          document.getElementById('clock-workbench')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        }}
+      />
 
       {/* CORE WORKBENCH: Left 24h Pill Clock + Dose Meters | Right Clinical Verdict + Immediate Actions */}
       <section id="clock-workbench" className="mt-6 grid gap-6 lg:grid-cols-[410px_1fr]">

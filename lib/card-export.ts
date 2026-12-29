@@ -192,3 +192,188 @@ export function renderPharmacistCardPng(
 
   return canvas.toDataURL('image/png');
 }
+
+export function buildSymptomShareText(brief: import('./symptom-advisor').SymptomBriefResult): string {
+  const lines = [
+    '[같이 삼키면 · 약국 카운터 상담 브리프]',
+    `데이터 기준: GenRank.com ${brief.weekStart} 회차 · 식약처 DUR/약학정보원 기준`,
+    '',
+    `■ 오늘 증상·상황: ${brief.symptomText}`,
+    `■ 확인된 복용 처방약: ${brief.detectedMedNames.length ? brief.detectedMedNames.join(', ') : '미선택 (있다면 약사에게 직접 알려주세요)'}`,
+    ...(brief.hasAlcoholContext ? ['■ 특이 상황: 음주·숙취 동반 (아세트아미노펜 24시간 주의)'] : []),
+    '',
+    `■ AI 추천 중 피해야 할 제품 (${brief.rejectList.length}건)`,
+    ...(brief.rejectList.length
+      ? brief.rejectList.map(
+          (r) => `  - [피하기] ${r.item.name} (GenRank #${r.item.rank}): ${r.conflictReasons[0]?.headline || ''}`
+        )
+      : ['  - 직접 병용 금기에 걸린 AI 상위 추천 없음']),
+    '',
+    `■ 약국에서 우선 문의할 상대적 안전 후보 (${brief.safeList.length}건)`,
+    ...(brief.safeList.length
+      ? brief.safeList.map((s) => `  - [후보] ${s.item.name} (GenRank #${s.item.rank}): ${s.item.ingredientSummary}`)
+      : ['  - 처방약과 겹치는 성분이 많아 약사 대면 대체 추천 필요']),
+    '',
+    '■ 약사님께 여쭤볼 질문',
+    ...brief.pharmacistQuestions.map((q, i) => `  ${i + 1}. "${q}"`),
+    '',
+    '※ 본 브리프는 진단·처방이 아닌 약국 상담 참고용 자료입니다.',
+  ];
+  return lines.join('\n');
+}
+
+/**
+ * Generates a crisp 1080x1350 Pharmacy Counter Consultation Brief PNG for a user's symptom
+ */
+export function renderSymptomBriefPng(brief: import('./symptom-advisor').SymptomBriefResult): string {
+  const W = 1080;
+  const H = 1350;
+  const canvas = document.createElement('canvas');
+  canvas.width = W;
+  canvas.height = H;
+  const ctx = canvas.getContext('2d');
+  if (!ctx) throw new Error('Canvas unavailable');
+
+  ctx.fillStyle = '#F6F3EB';
+  ctx.fillRect(0, 0, W, H);
+  ctx.strokeStyle = '#DDD7C9';
+  ctx.lineWidth = 2;
+  ctx.strokeRect(36, 36, W - 72, H - 72);
+
+  // Header
+  ctx.fillStyle = '#171916';
+  ctx.fillRect(36, 36, W - 72, 152);
+  ctx.fillStyle = '#DDD7C9';
+  ctx.font = '600 21px "Pretendard", "Noto Sans KR", sans-serif';
+  ctx.fillText(`약국 카운터 제시용 상담 브리프  |  GenRank.com ${brief.weekStart} 회차`, 72, 86);
+  ctx.fillStyle = '#FFFFFF';
+  ctx.font = '800 42px "Pretendard", "Noto Sans KR", sans-serif';
+  ctx.fillText('내 증상 × AI 추천 안전 판독표', 72, 146);
+
+  // Symptom + Rx box
+  ctx.fillStyle = '#FFFFFF';
+  ctx.fillRect(72, 214, W - 144, 144);
+  ctx.strokeStyle = '#DDD7C9';
+  ctx.lineWidth = 1.5;
+  ctx.strokeRect(72, 214, W - 144, 144);
+
+  ctx.fillStyle = '#6E736B';
+  ctx.font = '700 20px "Pretendard", "Noto Sans KR", sans-serif';
+  ctx.fillText('오늘 증상 및 복용 처방약', 96, 250);
+
+  ctx.fillStyle = '#171916';
+  ctx.font = '600 22px "Pretendard", "Noto Sans KR", sans-serif';
+  const symLines = wrapLines(ctx, brief.symptomText, W - 196, 2);
+  symLines.forEach((ln, idx) => ctx.fillText(ln, 96, 286 + idx * 30));
+
+  ctx.fillStyle = '#1A6349';
+  ctx.font = '700 20px "Pretendard", "Noto Sans KR", sans-serif';
+  const medLine = brief.detectedMedNames.length
+    ? `복용 처방약: ${brief.detectedMedNames.join(' · ')}`
+    : '복용 처방약: 별도 선택 없음';
+  ctx.fillText(medLine.slice(0, 52), 96, 344);
+
+  let y = 398;
+
+  // Reject list
+  ctx.fillStyle = '#B92B19';
+  ctx.font = '800 25px "Pretendard", "Noto Sans KR", sans-serif';
+  ctx.fillText(`1. AI가 추천했지만 피해야 할 제품 (${brief.rejectList.length}건)`, 72, y);
+  y += 16;
+  ctx.strokeStyle = '#B92B19';
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.moveTo(72, y);
+  ctx.lineTo(W - 72, y);
+  ctx.stroke();
+  y += 24;
+
+  if (brief.rejectList.length === 0) {
+    ctx.fillStyle = '#4B5049';
+    ctx.font = '500 21px "Pretendard", "Noto Sans KR", sans-serif';
+    ctx.fillText('현재 조건에서 직접 병용 금기에 걸린 AI 상위 추천 제품이 없습니다.', 72, y + 20);
+    y += 58;
+  } else {
+    for (const r of brief.rejectList.slice(0, 2)) {
+      ctx.fillStyle = '#FCF1EF';
+      ctx.fillRect(72, y, W - 144, 108);
+      ctx.strokeStyle = '#E4B6AE';
+      ctx.lineWidth = 1.5;
+      ctx.strokeRect(72, y, W - 144, 108);
+
+      ctx.fillStyle = '#B92B19';
+      ctx.font = '800 23px "Pretendard", "Noto Sans KR", sans-serif';
+      ctx.fillText(`[피하기] ${r.item.name}  (GenRank #${r.item.rank})`, 96, y + 36);
+
+      ctx.fillStyle = '#3B3F39';
+      ctx.font = '500 19px "Pretendard", "Noto Sans KR", sans-serif';
+      const rl = wrapLines(ctx, r.conflictReasons[0]?.headline || '', W - 196, 2);
+      rl.forEach((ln, idx) => ctx.fillText(ln, 96, y + 68 + idx * 25));
+      y += 122;
+    }
+  }
+
+  y += 22;
+  // Safe candidates
+  ctx.fillStyle = '#1A6349';
+  ctx.font = '800 25px "Pretendard", "Noto Sans KR", sans-serif';
+  ctx.fillText(`2. 약국에서 우선 문의할 상대적 안전 후보 (${brief.safeList.length}건)`, 72, y);
+  y += 16;
+  ctx.strokeStyle = '#1A6349';
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.moveTo(72, y);
+  ctx.lineTo(W - 72, y);
+  ctx.stroke();
+  y += 24;
+
+  if (brief.safeList.length === 0) {
+    ctx.fillStyle = '#4B5049';
+    ctx.font = '500 21px "Pretendard", "Noto Sans KR", sans-serif';
+    ctx.fillText('복용약과의 충돌을 피하려면 약사에게 단일 성분 대체제를 직접 확인하세요.', 72, y + 20);
+    y += 58;
+  } else {
+    for (const s of brief.safeList.slice(0, 2)) {
+      ctx.fillStyle = '#EDF5F1';
+      ctx.fillRect(72, y, W - 144, 98);
+      ctx.strokeStyle = '#B9DBC9';
+      ctx.lineWidth = 1.5;
+      ctx.strokeRect(72, y, W - 144, 98);
+
+      ctx.fillStyle = '#1A6349';
+      ctx.font = '800 23px "Pretendard", "Noto Sans KR", sans-serif';
+      ctx.fillText(`[우선 문의] ${s.item.name}  (GenRank #${s.item.rank})`, 96, y + 36);
+
+      ctx.fillStyle = '#3B3F39';
+      ctx.font = '500 19px "Pretendard", "Noto Sans KR", sans-serif';
+      ctx.fillText(s.item.ingredientSummary.slice(0, 56), 96, y + 70);
+      y += 112;
+    }
+  }
+
+  y += 24;
+  // Pharmacist questions
+  ctx.fillStyle = '#171916';
+  ctx.font = '800 24px "Pretendard", "Noto Sans KR", sans-serif';
+  ctx.fillText('3. 약사님께 그대로 보여드릴 질문', 72, y);
+  y += 34;
+
+  for (const q of brief.pharmacistQuestions.slice(0, 2)) {
+    const ql = wrapLines(ctx, `• "${q}"`, W - 160, 2);
+    ctx.fillStyle = '#171916';
+    ctx.font = '600 20px "Pretendard", "Noto Sans KR", sans-serif';
+    ql.forEach((ln) => {
+      ctx.fillText(ln, 84, y);
+      y += 28;
+    });
+    y += 10;
+  }
+
+  ctx.fillStyle = '#6E736B';
+  ctx.font = '500 18px "Pretendard", "Noto Sans KR", sans-serif';
+  ctx.fillText('출처: GenRank.com · 식품의약품안전처 의약품안전나라(DUR) · 약학정보원(KPIC)', 72, H - 94);
+  ctx.fillText('※ 진단·처방이 아닌 약국 상담용 참고 브리프입니다. 최종 복약은 의사·약사 판단을 따르세요.', 72, H - 64);
+
+  return canvas.toDataURL('image/png');
+}
+

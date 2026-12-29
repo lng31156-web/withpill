@@ -927,6 +927,28 @@ export const INTERACTION_RULES: InteractionRule[] = [
     relatedCategoryKeys: ['products-food-beer', 'products-food-wine'],
     seoSummary: '고지혈증약(리피토·크레스토)과 음주 병용 시 간수치·근육통 주의 가이드.',
   },
+  {
+    id: 'rule-nsaid-alcohol',
+    slug: 'ibuprofen-and-alcohol',
+    title: '소염진통제(부루펜·탁센·이지엔) + 술(음주·숙취)',
+    pairLabelA: 'NSAIDs 소염진통제 (부루펜·탁센)',
+    pairLabelB: '맥주 · 와인 · 음주·숙취',
+    tagA: 'nsaid',
+    tagB: 'alcohol',
+    severity: 'CAUTION',
+    minGapHours: 12,
+    headline: '음주 후 소염진통제는 간독성은 덜하지만 위점막 자극과 위장 출혈 위험을 높입니다',
+    mechanism:
+      '알코올로 이미 자극된 위점막에 이부프로펜·나프록센 계열 NSAIDs가 겹치면 속쓰림·위염·위장 출혈 위험이 커집니다.',
+    patientAction:
+      '숙취 두통에는 먼저 충분한 물과 전해질을 보충하고, 불가피하게 소염진통제를 복용한다면 절대 공복에 먹지 말고 약사에게 위장 보호 필요 여부를 확인하세요.',
+    pharmacistQuestion:
+      '어제 음주를 해서 타이레놀은 피하려는데, 속이 쓰리지 않게 먹을 수 있는 두통약이 있을까요?',
+    sourceName: '식약처 의약품안전나라 · 약학정보원 복약지도',
+    sourceUrl: 'https://nedrug.mfds.go.kr/cntnts/230',
+    relatedCategoryKeys: ['products-health-otc', 'products-food-beer'],
+    seoSummary: '음주·숙취 두통에 부루펜·탁센 등 NSAIDs 복용 시 위점막 자극 주의와 안전한 복약 원칙.',
+  },
 ];
 
 export interface ScenarioPreset {
