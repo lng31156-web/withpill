@@ -1,0 +1,64 @@
+@import "tailwindcss";
+
+:root {
+  --paper: #f6f3eb;
+  --surface: #ffffff;
+  --parchment: #eeeadf;
+  --hairline: #ddd7c9;
+  --hairline-strong: #c8c0af;
+  --ink: #171916;
+  --ink-muted: #4b5049;
+  --ink-subtle: #6e736b;
+  --vermilion: #b92b19;
+  --vermilion-soft: #fcf1ef;
+  --ochre: #9a5b0b;
+  --ochre-soft: #fbf4e7;
+  --pharmacy: #1a6349;
+  --pharmacy-soft: #edf5f1;
+}
+
+html {
+  background-color: var(--paper);
+  color: var(--ink);
+  scroll-behavior: smooth;
+  overflow-x: clip;
+}
+
+body {
+  background-color: var(--paper);
+  background-image: radial-gradient(rgba(23, 25, 22, 0.045) 0.75px, transparent 0.75px);
+  background-size: 18px 18px;
+  color: var(--ink);
+  font-family: "Pretendard Variable", "Pretendard", "Noto Sans KR", -apple-system, BlinkMacSystemFont, system-ui, sans-serif;
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+  overflow-x: clip;
+}
+
+.font-mono-num {
+  font-family: "IBM Plex Mono", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  font-variant-numeric: tabular-nums;
+}
+
+.editorial-rule {
+  border-color: var(--hairline);
+}
+
+.paper-sheet {
+  background-color: var(--surface);
+  border: 1px solid var(--hairline);
+}
+
+.parchment-sheet {
+  background-color: var(--parchment);
+  border: 1px solid var(--hairline);
+}
+
+/* Custom subtle scrollbars for horizontal chip strips */
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}

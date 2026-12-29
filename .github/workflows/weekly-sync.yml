@@ -1,0 +1,46 @@
+name: Weekly GenRank Sync
+
+on:
+  schedule:
+    # GenRank Korean index runs every Sunday 00:00 KST; check Sunday evening & Monday morning KST
+    - cron: '0 15 * * 0'
+    - cron: '0 0 * * 1'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: Check latest /runs and sync GenRank v2 snapshot
+        env:
+          GENRANK_API_KEY: ${{ secrets.GENRANK_API_KEY }}
+          GENRANK_BASE_URL: https://www.genrank.com/api/v2
+        run: |
+          if [ -z "$GENRANK_API_KEY" ]; then
+            echo "GENRANK_API_KEY secret is not configured; skipping remote sync."
+            exit 0
+          fi
+          node scripts/sync-genrank.mjs
+
+      - name: Commit refreshed weekly GenRank snapshot if changed
+        run: |
+          if git diff --quiet data/withpill-seed.json; then
+            echo "No new completed GenRank week detected."
+            exit 0
+          fi
+          git config user.name "withpill-bot"
+          git config user.email "actions@users.noreply.github.com"
+          git add data/withpill-seed.json
+          git commit -m "chore(data): sync latest completed GenRank weekly edition"
+          git push
