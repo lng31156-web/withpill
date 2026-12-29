@@ -18,10 +18,13 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const cat = bundle.categories[decoded];
   if (!cat) return { title: '카테고리를 찾을 수 없습니다' };
   const url = `${getSiteBaseUrl()}/category/${encodeURIComponent(cat.key)}`;
+  const title = `${cat.nameKo} AI 추천 순위 & 처방약 경고 침묵률 (${cat.weekStart})`;
+  const description = `GenRank.com ${cat.weekStart} 회차 ${cat.nameKo} 상위 추천 제품과 AI 답변의 처방약 병용 경고 미언급률(${cat.auditStats.silenceRatePct}%), 인용 출처 비중을 확인하세요.`;
   return {
-    title: `${cat.nameKo} AI 추천 순위 & 처방약 경고 침묵률 (${cat.weekStart})`,
-    description: `GenRank.com ${cat.weekStart} 회차 ${cat.nameKo} 상위 추천 제품과 AI 답변의 처방약 병용 경고 미언급률(${cat.auditStats.silenceRatePct}%), 인용 출처 비중을 확인하세요.`,
+    title,
+    description,
     alternates: { canonical: url },
+    openGraph: { title, description, url },
   };
 }
 

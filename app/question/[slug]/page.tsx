@@ -18,10 +18,13 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const detail = bundle.questionDetails[decoded];
   if (!detail) return { title: '질문 감사 결과를 찾을 수 없습니다' };
   const url = `${getSiteBaseUrl()}/question/${encodeURIComponent(detail.slug)}`;
+  const title = `"${detail.text}" — AI 6곳 병용 경고 원문 감사`;
+  const description = `GenRank.com ${detail.weekStart} 회차 "${detail.text}" 질문에 대한 ChatGPT·Claude·Gemini·네이버·Google AI 답변의 처방약 병용 경고 포함 여부 비교.`;
   return {
-    title: `"${detail.text}" — AI 6곳 병용 경고 원문 감사`,
-    description: `GenRank.com ${detail.weekStart} 회차 "${detail.text}" 질문에 대한 ChatGPT·Claude·Gemini·네이버·Google AI 답변의 처방약 병용 경고 포함 여부 비교.`,
+    title,
+    description,
     alternates: { canonical: url },
+    openGraph: { title, description, url },
   };
 }
 

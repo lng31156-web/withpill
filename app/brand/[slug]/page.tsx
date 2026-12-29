@@ -20,10 +20,13 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const brand = bundle.allItems.find((i) => i.slug === decoded);
   if (!brand) return { title: '제품 안전 프로파일' };
   const url = `${getSiteBaseUrl()}/brand/${encodeURIComponent(brand.slug)}`;
+  const title = `${brand.name} — 처방약 병용 주의 & GenRank #${brand.rank} 안전 프로파일`;
+  const description = `${brand.name}의 주요 성분(${brand.ingredientSummary})과 함께 삼키면 안 되는 처방약 목록, GenRank.com ${bundle.latestCompletedWeek} 회차 순위를 확인하세요.`;
   return {
-    title: `${brand.name} — 처방약 병용 주의 & GenRank #${brand.rank} 안전 프로파일`,
-    description: `${brand.name}의 주요 성분(${brand.ingredientSummary})과 함께 삼키면 안 되는 처방약 목록, GenRank.com ${bundle.latestCompletedWeek} 회차 순위를 확인하세요.`,
+    title,
+    description,
     alternates: { canonical: url },
+    openGraph: { title, description, url },
   };
 }
 

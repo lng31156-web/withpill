@@ -2,7 +2,7 @@ import type { Metadata } from 'next';
 import Link from 'next/link';
 import { ArrowUpRight, ExternalLink } from 'lucide-react';
 import { getWithPillBundle } from '@/lib/genrank-live';
-import { genRankCategoryUrl, genRankQuestionUrl } from '@/lib/withpill-types';
+import { genRankCategoryUrl, genRankQuestionUrl, getSiteBaseUrl } from '@/lib/withpill-types';
 
 export const dynamic = 'force-dynamic';
 
@@ -10,6 +10,13 @@ export const metadata: Metadata = {
   title: 'AI 안전 경고 침묵률 전수 감사 보고서',
   description:
     'GenRank.com 한국 인덱스 12개 건강·상비약·영양제·음료 카테고리에서 ChatGPT, Claude, Gemini, 네이버 AI 브리핑·AI 탭, Google AI 개요의 처방약 병용 경고 누락률을 전수 감사했습니다.',
+  alternates: { canonical: `${getSiteBaseUrl()}/audit` },
+  openGraph: {
+    title: 'AI 안전 경고 침묵률 전수 감사 보고서 | 같이 삼키면',
+    description:
+      '건강·상비약 AI 답변 204건 중 72.5%가 처방약 병용 경고를 누락했습니다. 네이버 AI 94.1% vs Claude 32.4% 실측 감사.',
+    url: `${getSiteBaseUrl()}/audit`,
+  },
 };
 
 export default async function AuditPage() {
