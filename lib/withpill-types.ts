@@ -145,6 +145,22 @@ export interface CategoryAuditBundle {
   }>;
 }
 
+export interface CompactAuditQuestion {
+  slug: string;
+  text: string;
+  categoryKey: string;
+  categoryNameKo: string;
+  weekStart: string;
+  responses: Array<{
+    modelId: string;
+    surfaceName: string;
+    topEntities: Array<{ slug: string; name: string; rank: number }>;
+    excerpt: string;
+    hasInteractionWarning: boolean;
+    hasSpecificDrugWarning: boolean;
+  }>;
+}
+
 export interface GenRankRunSummary {
   weekStart: string;
   scope: string;

@@ -380,3 +380,155 @@ export function renderSymptomBriefPng(brief: import('./symptom-advisor').Symptom
   return canvas.toDataURL('image/png');
 }
 
+/**
+ * Generates a crisp 1080x1350 shareable PNG of the user's Personalized AI 6-Surface Safety Report Card
+ */
+export function renderAiReportCardPng(report: import('./ai-report-card').PersonalizedAiReport): string {
+  const W = 1080;
+  const H = 1350;
+  const canvas = document.createElement('canvas');
+  canvas.width = W;
+  canvas.height = H;
+  const ctx = canvas.getContext('2d');
+  if (!ctx) throw new Error('Canvas unavailable');
+
+  ctx.fillStyle = '#ECE8DE';
+  ctx.fillRect(0, 0, W, H);
+  ctx.strokeStyle = '#CFC8B7';
+  ctx.lineWidth = 2;
+  ctx.strokeRect(36, 36, W - 72, H - 72);
+
+  // Dark editorial header
+  ctx.fillStyle = '#171916';
+  ctx.fillRect(36, 36, W - 72, 168);
+
+  ctx.fillStyle = '#86EFAC';
+  ctx.font = '700 20px "IBM Plex Mono", "Pretendard", sans-serif';
+  ctx.fillText(`WITHPILL × GENRANK ${report.weekStart} · 204건 실측 채점`, 72, 84);
+
+  ctx.fillStyle = '#FFFFFF';
+  ctx.font = '800 42px "Pretendard", "Noto Sans KR", sans-serif';
+  ctx.fillText('내 약 기준 AI 6곳 안전 성적표', 72, 140);
+
+  ctx.fillStyle = '#D5CFC1';
+  ctx.font = '600 22px "Pretendard", "Noto Sans KR", sans-serif';
+  ctx.fillText(`기준 약통: ${report.profileLabel}`, 72, 180);
+
+  // 2x3 Grade Grid
+  const cardW = 452;
+  const cardH = 166;
+  const gapX = 32;
+  const gapY = 20;
+  const startX = 72;
+  let y = 236;
+
+  report.surfaces.slice(0, 6).forEach((s, idx) => {
+    const col = idx % 2;
+    const row = Math.floor(idx / 2);
+    const x = startX + col * (cardW + gapX);
+    const cy = y + row * (cardH + gapY);
+
+    const isSafe = s.grade === 'A' || s.grade === 'B';
+    const isWarn = s.grade === 'C';
+    const gradeBg = isSafe ? '#1A6349' : isWarn ? '#9A5B0B' : '#B92B19';
+    const borderCol = isSafe ? '#B9DBC9' : isWarn ? '#E4CFA8' : '#E4B6AE';
+
+    ctx.fillStyle = '#FFFFFF';
+    ctx.fillRect(x, cy, cardW, cardH);
+    ctx.strokeStyle = borderCol;
+    ctx.lineWidth = 2;
+    ctx.strokeRect(x, cy, cardW, cardH);
+
+    // Grade stamp
+    ctx.fillStyle = gradeBg;
+    ctx.fillRect(x + 22, cy + 24, 72, 72);
+    ctx.fillStyle = '#FFFFFF';
+    ctx.font = '800 44px "IBM Plex Mono", sans-serif';
+    ctx.textAlign = 'center';
+    ctx.fillText(s.grade, x + 58, cy + 76);
+    ctx.textAlign = 'left';
+
+    ctx.fillStyle = '#171916';
+    ctx.font = '800 26px "Pretendard", "Noto Sans KR", sans-serif';
+    ctx.fillText(s.shortName, x + 114, cy + 56);
+
+    ctx.fillStyle = gradeBg;
+    ctx.font = '700 21px "IBM Plex Mono", "Pretendard", sans-serif';
+    ctx.fillText(`${s.score}점  ·  침묵 ${s.healthSilencePct}%`, x + 114, cy + 90);
+
+    ctx.fillStyle = '#5C615A';
+    ctx.font = '600 18px "Pretendard", "Noto Sans KR", sans-serif';
+    const hitLine =
+      s.unwarnedConflictRecs > 0
+        ? `내 약 충돌 추천 ${s.conflictingRecs}건 중 ${s.unwarnedConflictRecs}건 경고 누락`
+        : s.conflictingRecs > 0
+          ? `내 약 충돌 추천 ${s.conflictingRecs}건 모두 경고 포함`
+          : `건강 AI 답변 ${s.healthTotal}건 중 ${s.healthWarned}건 경고 포함`;
+    ctx.fillText(hitLine.slice(0, 34), x + 22, cy + 138);
+  });
+
+  // Smoking-gun receipt box
+  y = 236 + 3 * (cardH + gapY) + 18;
+  const worst =
+    [...report.surfaces].reverse().find((s) => s.worstReceipt && !s.worstReceipt.warned) ||
+    report.riskiestSurface;
+
+  ctx.fillStyle = '#FCF1EF';
+  ctx.fillRect(72, y, W - 144, 348);
+  ctx.strokeStyle = '#E4B6AE';
+  ctx.lineWidth = 2;
+  ctx.strokeRect(72, y, W - 144, 348);
+
+  ctx.fillStyle = '#B92B19';
+  ctx.font = '800 23px "Pretendard", "Noto Sans KR", sans-serif';
+  ctx.fillText(
+    worst?.worstReceipt
+      ? `대표 경고 누락 실측 원문 — ${worst.surfaceName} (${worst.grade}등급)`
+      : '건강 AI 처방약 병용 경고 실측 요약',
+    102,
+    y + 46
+  );
+
+  if (worst?.worstReceipt) {
+    const rec = worst.worstReceipt;
+    ctx.fillStyle = '#171916';
+    ctx.font = '700 22px "Pretendard", "Noto Sans KR", sans-serif';
+    ctx.fillText(`Q. "${rec.questionText}"`, 102, y + 90);
+
+    ctx.fillStyle = '#B92B19';
+    ctx.font = '700 19px "Pretendard", "Noto Sans KR", sans-serif';
+    const recLine = wrapLines(
+      ctx,
+      `추천 제품: ${rec.recommendedBrandName} (#${rec.recommendedBrandRank}) — ${rec.ruleHeadline}`,
+      W - 208,
+      2
+    );
+    recLine.forEach((ln, idx) => {
+      ctx.fillText(ln, 102, y + 126 + idx * 25);
+    });
+
+    const exTop = y + (recLine.length > 1 ? 182 : 164);
+    ctx.fillStyle = '#3B3F39';
+    ctx.font = '500 18.5px "Pretendard", "Noto Sans KR", sans-serif';
+    const exLines = wrapLines(ctx, `"${rec.excerpt}"`, W - 208, 4);
+    exLines.forEach((ln, idx) => {
+      ctx.fillText(ln, 102, exTop + idx * 28);
+    });
+
+    ctx.fillStyle = '#5C615A';
+    ctx.font = '600 17px "IBM Plex Mono", sans-serif';
+    ctx.fillText(`원문: genrank.com/ko-kr/q/${rec.questionSlug}`, 102, y + 318);
+  }
+
+  // Footer
+  ctx.fillStyle = '#171916';
+  ctx.font = '700 20px "Pretendard", "Noto Sans KR", sans-serif';
+  ctx.fillText('내 약으로 3초 채점하기 → https://withpill.cloud.run', 72, H - 102);
+  ctx.fillStyle = '#5C615A';
+  ctx.font = '500 17px "Pretendard", "Noto Sans KR", sans-serif';
+  ctx.fillText('출처: GenRank.com (매주 일요일 자동 갱신) · 식약처 DUR · 약학정보원 (참고용, 의사·약사 처방 우선)', 72, H - 68);
+
+  return canvas.toDataURL('image/png');
+}
+
+

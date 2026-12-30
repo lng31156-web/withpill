@@ -1,6 +1,6 @@
 # 같이 삼키면 (WithPill)
 
-> **혈압약·당뇨약·갑상선약 복용자가 약국·편의점 앞에서 AI 추천 약을 사기 전 3초** — 처방전 비공개 OCR(`tesseract.js`)과 **GenRank.com 한·미·일 3개국 API v2 × 식약처 4개 공공 OpenAPI(허가용법·e약은요·DUR)**를 결합해 병용 금기를 역검열하고 24시간 복약 충돌 시계·약국 상담 카드(`.png`)·매일 알람(`.ics`)을 만드는 웹 서비스입니다.
+> **혈압약·당뇨약·갑상선약 복용자가 약국·편의점 앞에서 AI 추천 약을 사기 전 3초** — 처방전 비공개 OCR(`tesseract.js`)과 **GenRank.com 한·미·일 3개국 API v2 × 식약처 4개 공공 OpenAPI(허가용법·e약은요·DUR)**를 결합해 **내 약 기준 AI 6곳 안전 성적표(`A~F`)**·**24시간 복약 충돌 시계**·**약국 상담 카드(`.png`)**·**매일 알람(`.ics`)**을 만드는 웹 서비스입니다.
 
 - **라이브 서비스**: https://withpill.cloud.run (로그인 없이 PC·모바일 즉시 실행)
 - **데이터 출처**: 출처: [GenRank.com](https://www.genrank.com/ko-kr) (`2026-12-27` 완료 회차 · 매주 일요일 00:00 KST `/runs` 자동 갱신) · 식품의약품안전처 공공데이터(`data.go.kr`) · 약학정보원(KPIC)
@@ -37,7 +37,7 @@ npm run typecheck && npm run build && npm start
 | `GET /api/v2/categories/{key}/graph?language=ko` | `scripts/sync-genrank.mjs`, `CrossCountryDiscoveryCard.tsx` | **4주 동시 언급 그래프** — 같은 AI 답변 내 동일 성분 중복 약물 쌍 & 도메인→약품 유입 경로 |
 | `GET /api/v2/categories/{key}/questions?language=ko\|en\|ja` | `lib/genrank-live.ts`, `scripts/sync-genrank.mjs` | 활성 소비자 질문 수집 |
 | `GET /api/v2/categories/{key}/history?language=ko&weeks=6&top=6` | `lib/genrank-live.ts`, `/category/[key]` | 상위 브랜드 6주 순위 추이 |
-| `GET /api/v2/questions/results?slugs=...&language=ko\|en\|ja` | `lib/genrank-live.ts`, `/question/[slug]`, `/audit` | AI 답변 원문(`response_text`) 처방약 병용 경고 침묵률 감사 및 증상별 DUR 역검열 |
+| `GET /api/v2/questions/results?slugs=...&language=ko\|en\|ja` | `lib/ai-report-card.ts`, `/question/[slug]`, `/audit` | AI 답변 원문(`response_text`) 처방약 경고 감사 · **내 약 기준 AI 6곳 안전 성적표(`A~F`)** 실시간 채점 |
 | `GET /api/v2/entities/search?q=...&language=ko` | `app/api/withpill/search/route.ts` | 사용자 검색 브랜드·영양제 실시간 조회 |
 | `GET /api/v2/entities/{id}/overview?language=ko` | `app/brand/[slug]/page.tsx` | 개별 브랜드 4주 포함률·언급 횟수 조회 |
 
@@ -45,24 +45,24 @@ npm run typecheck && npm run build && npm start
 
 ---
 
-## 3. 데이터 결합으로 새로 발견한 실측 사실 (`2026-12-27` / `en·ja 2026-11-29`)
+## 3. 핵심 차별 기능 & 데이터 결합 발견 (`2026-12-27` / `en·ja 2026-11-29`)
 
-1. **한·미·일 3개국 AI 일반의약품(`products-health-otc`) 출처 격차**: 한국 AI의 포털 블로그 인용률은 **43.8%**(`#1 blog.naver.com`)로 **북미(3.8%)의 11.5배, 일본(2.8%)의 15.6배**이며 유튜브 인용률(**27.1%**)도 일본(2.8%)의 **9.7배**입니다. 반면 공공기관(식약처 vs FDA·PMDA) 인용은 한국 **16.7%**로 북미(**32.1%**)·일본(**30.6%**)의 절반 수준입니다. 비타민(`products-health-vitamins`)에서는 한국이 **쇼핑몰 40.5%**·의학 레퍼런스 **4.8%**인 반면 북미는 의학 레퍼런스 **55.0%(11.5배)**입니다.
-2. **건강 AI 답변 204건 중 72.5%가 처방약 병용 경고 누락**: 한국 네이버 AI 탭·브리핑은 **94.1%** 침묵(일반의약품 단독 **75.0%** 침묵)인 반면, 미국 Google AI 개요는 일반의약품 **14.3%** 침묵, 일본 Yahoo! JAPAN은 **0.0%** 침묵(일반 복약 주의 **97.2%** 포함)으로 극명한 차이를 보였습니다.
-3. **같은 AI 답변 속 ‘동일 성분 중복 추천 지뢰’ (`/categories/products-health-otc/graph`, 4주 실측)**: `게보린 ↔ 타이레놀`(11건), `판피린 ↔ 판콜`(11건), `판콜S ↔ 판피린큐`(10건) 등 동일 아세트아미노펜 약물이 한 답변 안에 동시 추천되고, 고위험 감기약 유입 1위 출처가 `youtube.com`(150건)으로 확인되었습니다.
+1. **내 약 기준 AI 6곳 안전 성적표 (`lib/ai-report-card.ts`, `components/AiSafetyReportCard.tsx`)**: 사용자가 스캔·선택한 처방약 기준으로 **건강 AI 답변 204건**을 실시간 대조해 Claude·ChatGPT·Google AI 개요·Gemini·네이버 AI 2종의 맞춤 안전 등급(`A~F`)과 경고 누락 원문 증거(`GenRank 질문·카테고리 원문` 링크 포함), 공유 카드(`.png`)를 생성합니다. 내 약통을 저장하면 매주 일요일(KST) 새 GenRank 회차마다 성적표와 순위 변동이 다시 채점됩니다.
+2. **한·미·일 3개국 AI 일반의약품(`products-health-otc`) 출처 격차**: 한국 AI의 포털 블로그 인용률은 **43.8%**(`#1 blog.naver.com`)로 **북미(3.8%)의 11.5배, 일본(2.8%)의 15.6배**이며 공공기관 인용은 한국 **16.7%**로 북미(**32.1%**)·일본(**30.6%**)의 절반 수준입니다. 비타민(`products-health-vitamins`) 의학 출처도 북미 **55.0%** vs 한국 **4.8%**(쇼핑몰 40.5%)입니다.
+3. **건강 AI 204건 72.5% 경고 누락 & `/graph` 동일 성분 중복 추천 지뢰**: 한국 네이버 AI **94.1%** 침묵(일반의약품 **75.0%**) vs 미국 Google AI 개요 **14.3%**·일본 Yahoo! JAPAN **0.0%** 침묵. `/graph` 4주 실측에서 `게보린 ↔ 타이레놀`(11건), `판피린 ↔ 판콜`(11건) 동시 추천을 확인했습니다.
 
 ---
 
-## 4. 안정성 · 모듈 구조 · 디자인 시스템
+## 4. 안정성 · 모듈 구조 · 디자인 시스템 & 실화면 검증
 
-- **전용 상태 배너 (`components/ApiStateBanner.tsx`)**: 검색(`CabinetProductPicker.tsx`), 증상 판독(`SymptomBriefPanel.tsx`), 처방전 OCR·식약처 조회(`PrescriptionScannerCard.tsx`), 주간 `/runs` 확인(`WeeklyWatchBar.tsx`), 빈 약통(`WithPillWorkbench.tsx`) 전 구간에서 **빈 결과(`empty`) · 1.5초 초과 느린 응답(`slow`) · API/429 오류(`error` + 재시도 버튼)**를 화면에 명시적으로 안내합니다.
-- **처방약 없음 즉시 건너뛰기 + 기기 내 비공개 OCR**: 처방약이 없으면 `처방약 없음 · 건너뛰기` 1탭으로 상비약·음주·성분 중복만 바로 점검하며, 처방전 촬영 시 브라우저 WebAssembly OCR(`lib/prescription-ocr.ts`)로만 판독해 사진이 서버로 전송되지 않습니다(네트워크 이미지 POST `0건`).
-- **약국 처방지 디자인 시스템 (`app/globals.css`)**: 미색 처방지(`#F6F3EB`) · 잉크(`#171916`) · 버밀리온 금기(`#B92B19`) · 오커 간격(`#9A5B0B`) · 약국 그린(`#1A6349`), `Pretendard Variable` + `IBM Plex Mono (tabular-nums)`, Playwright `360px`/`390px` 모바일 가로 넘침 **0건** 검증.
-- **검색 노출(SSR · 페이지별 OG)**: `/`, `/audit`, `/pair/[slug]`, `/category/[key]`, `/question/[slug]`, `/brand/[slug]` 6개 전 라우트 SSR + `generateMetadata`(`title`, `description`, `openGraph.images`, `twitter.images`) + `sitemap.xml` + `robots.txt`.
+- **진입부 및 전 구간 API 상태 처리 (`app/page.tsx`, `components/ApiStateBanner.tsx`)**: 메인 진입부(`app/page.tsx`), 주간 회차 확인(`WithPillWorkbench.tsx`), 충돌 판독(`ConflictVerdictCard.tsx`), 검색(`CabinetProductPicker.tsx`), 증상 판독(`SymptomBriefPanel.tsx`), 처방전 OCR·식약처 조회(`PrescriptionScannerCard.tsx`) 전 구간에서 **빈 결과(`empty`) · 1.5초 초과 느린 응답(`slow`) · API 오류(`error` + 재시도 버튼)**를 화면에 명시적으로 표시합니다.
+- **데이터별 GenRank 원문 링크 직결**: 첫 화면의 약품별 시간표(`ClockScheduleCard.tsx`), 충돌 판독 카드(`ConflictVerdictCard.tsx`), AI 6곳 안전 성적표(`AiSafetyReportCard.tsx`)의 모든 수치·제품 옆에 해당 **GenRank 카테고리(`/ko-kr/c/...`) · 질문 원문(`/ko-kr/q/...`) · 측정 주(`2026-12-27`)**를 직접 연결했습니다.
+- **약국 처방지 디자인 시스템 (`app/globals.css`)**: 웜 처방지(`#ECE8DE`) · 순백 카드(`#FFFFFF`) · 잉크(`#171916`) · 버밀리온 금기(`#B92B19`) · 오커 간격(`#9A5B0B`) · 약국 그린(`#1A6349`), `Pretendard Variable` + `IBM Plex Mono (tabular-nums)`, 폴더형 4탭 전환 및 `360px`/`390px`/`1440px` 가로 넘침 **0px** Playwright 실화면 검증 완료.
+- **검색 노출(SSR · 페이지별 OG)**: `/` (`?meds=` 동적 메타 포함), `/audit`, `/pair/[slug]`, `/category/[key]`, `/question/[slug]`, `/brand/[slug]` 전 라우트 SSR + `generateMetadata` + 라우트별 `opengraph-image.tsx` + `sitemap.xml` + `robots.txt`.
 
-| 데스크톱 메인 & 처방전 OCR·식약처 용법 | 모바일 (390px) · 360px 0px 넘침 검증 |
-| :---: | :---: |
-| ![데스크톱 화면](docs/screenshots/desktop-home.png) | ![모바일 화면](docs/screenshots/mobile-home.png) |
+| 데스크톱 4탭 메인 · 24시간 시계 · 원문 링크 | 내 약 기준 AI 6곳 안전 성적표 (`A~F`) | 모바일 (`390px`, `360px` 가로 넘침 0px) |
+| :---: | :---: | :---: |
+| ![데스크톱 메인](docs/screenshots/desktop-home.png) | ![AI 6곳 안전 성적표](docs/screenshots/ai-report-card.png) | ![모바일 화면](docs/screenshots/mobile-home.png) |
 
 ---
 
