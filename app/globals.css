@@ -1,20 +1,20 @@
 @import "tailwindcss";
 
 :root {
-  --paper: #f6f3eb;
+  --paper: #ece8de;
   --surface: #ffffff;
-  --parchment: #eeeadf;
-  --hairline: #ddd7c9;
-  --hairline-strong: #c8c0af;
+  --parchment: #e4dfd2;
+  --hairline: #d4cdbd;
+  --hairline-strong: #b9b09c;
   --ink: #171916;
   --ink-muted: #4b5049;
-  --ink-subtle: #6e736b;
+  --ink-subtle: #666b63;
   --vermilion: #b92b19;
-  --vermilion-soft: #fcf1ef;
+  --vermilion-soft: #fcf0ee;
   --ochre: #9a5b0b;
-  --ochre-soft: #fbf4e7;
+  --ochre-soft: #fbf3e4;
   --pharmacy: #1a6349;
-  --pharmacy-soft: #edf5f1;
+  --pharmacy-soft: #eaf5ef;
 }
 
 html {
@@ -26,8 +26,6 @@ html {
 
 body {
   background-color: var(--paper);
-  background-image: radial-gradient(rgba(23, 25, 22, 0.045) 0.75px, transparent 0.75px);
-  background-size: 18px 18px;
   color: var(--ink);
   font-family: "Pretendard Variable", "Pretendard", "Noto Sans KR", -apple-system, BlinkMacSystemFont, system-ui, sans-serif;
   -webkit-font-smoothing: antialiased;
@@ -47,13 +45,14 @@ body {
 .paper-sheet {
   background-color: var(--surface);
   border: 1px solid var(--hairline);
+  box-shadow: 0 2px 8px rgba(23, 25, 22, 0.055);
   min-width: 0;
   max-width: 100%;
 }
 
 .parchment-sheet {
   background-color: var(--parchment);
-  border: 1px solid var(--hairline);
+  border: 1px solid var(--hairline-strong);
   min-width: 0;
   max-width: 100%;
 }

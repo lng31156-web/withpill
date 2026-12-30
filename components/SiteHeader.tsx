@@ -52,7 +52,7 @@ export default function SiteHeader() {
 
   return (
     <>
-      <header className="sticky top-0 z-40 border-b border-[var(--hairline)] bg-[#f6f3eb]/95 backdrop-blur-sm">
+      <header className="sticky top-0 z-40 border-b border-[var(--hairline-strong)] bg-white/95 backdrop-blur-sm">
         <div className="mx-auto flex max-w-6xl items-center justify-between gap-3 px-4 py-3 sm:px-6">
           <Link href="/" className="flex items-center gap-2.5 group shrink-0">
             <svg

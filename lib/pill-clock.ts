@@ -181,7 +181,6 @@ export function computeActiveDoseSummary(entries: ClockEntry[]): ActiveDoseSumma
   const alcoholSources: string[] = [];
   const teaTanninSources: string[] = [];
   const proteinSources: string[] = [];
-  const rxClassMap = new Map<string, { label: string; sources: string[]; note?: string; tone: 'safe' | 'caution' | 'danger' }>();
 
   const hasTag = (tag: IngredientTag) => entries.some((e) => e.tags.includes(tag));
   const hasBp = hasTag('antihypertensive') || hasTag('ccb') || hasTag('arb_acei');
@@ -226,42 +225,6 @@ export function computeActiveDoseSummary(entries: ClockEntry[]): ActiveDoseSumma
     }
     if (e.tags.includes('tea_tannin')) teaTanninSources.push(cleanName);
     if (e.tags.includes('creatine_protein')) proteinSources.push(cleanName);
-
-    if (e.kind === 'rx') {
-      if (e.tags.includes('statin')) {
-        const cur = rxClassMap.get('rx-statin') || { label: '스타틴 (고지혈증 처방 성분)', sources: [], tone: 'safe' as const };
-        cur.sources.push(cleanName);
-        rxClassMap.set('rx-statin', cur);
-      } else if (e.tags.includes('antihypertensive')) {
-        const cur = rxClassMap.get('rx-bp') || { label: '혈압 강하 성분 (처방약)', sources: [], tone: 'safe' as const };
-        cur.sources.push(cleanName);
-        rxClassMap.set('rx-bp', cur);
-      } else if (e.tags.includes('levothyroxine')) {
-        const cur = rxClassMap.get('rx-thyroid') || { label: '레보티록신 (갑상선호르몬)', sources: [], tone: 'safe' as const };
-        cur.sources.push(cleanName);
-        rxClassMap.set('rx-thyroid', cur);
-      } else if (e.tags.includes('antibiotic')) {
-        const cur = rxClassMap.get('rx-abx') || { label: '항생제 성분', sources: [], tone: 'safe' as const };
-        cur.sources.push(cleanName);
-        rxClassMap.set('rx-abx', cur);
-      } else if (e.tags.includes('antidiabetic')) {
-        const cur = rxClassMap.get('rx-dm') || { label: '혈당 강하 성분 (메트포르민 등)', sources: [], tone: 'safe' as const };
-        cur.sources.push(cleanName);
-        rxClassMap.set('rx-dm', cur);
-      } else if (e.tags.includes('ppi_acid')) {
-        const cur = rxClassMap.get('rx-ppi') || { label: '위산 억제 성분 (PPI/P-CAB)', sources: [], tone: 'safe' as const };
-        cur.sources.push(cleanName);
-        rxClassMap.set('rx-ppi', cur);
-      } else if (e.tags.includes('bisphosphonate')) {
-        const cur = rxClassMap.get('rx-osteo') || { label: '비스포스포네이트 (골다공증약)', sources: [], tone: 'safe' as const };
-        cur.sources.push(cleanName);
-        rxClassMap.set('rx-osteo', cur);
-      } else if (e.tags.includes('cns_depressant')) {
-        const cur = rxClassMap.get('rx-cns') || { label: '중추신경 진정 성분 (수면·항불안)', sources: [], tone: 'safe' as const };
-        cur.sources.push(cleanName);
-        rxClassMap.set('rx-cns', cur);
-      }
-    }
   }
 
   const acetaminophenLimitMg = hasAlcohol ? 2000 : 4000;
@@ -491,35 +454,6 @@ export function computeActiveDoseSummary(entries: ClockEntry[]): ActiveDoseSumma
       ratioPct: Math.min(100, proteinSources.length * 45),
       tone: 'safe',
       sources: proteinSources,
-    });
-  }
-
-  // Add active Rx class indicators when relevant or when no OTC meter explains the selected Rx
-  for (const [key, rxInfo] of rxClassMap.entries()) {
-    let tone = rxInfo.tone;
-    let note = rxInfo.note;
-    if (key === 'rx-statin' && hasAlcohol) {
-      tone = 'caution';
-      note = '음주와 병용 시 간효소 상승·근육통 주의';
-    } else if (key === 'rx-bp' && (decongestantSources.length > 0 || nsaidSources.length > 0)) {
-      tone = 'danger';
-      note = '코막힘 성분·소염진통제와 병용 시 혈압 상승 주의';
-    } else if (key === 'rx-thyroid' && (mineralSources.length > 0 || caffeineMg > 0)) {
-      tone = 'caution';
-      note = '커피·미네랄과 동시 복용 시 흡수율 저하';
-    } else if (key === 'rx-abx' && (probioticSources.length > 0 || mineralSources.length > 0)) {
-      tone = 'caution';
-      note = '유산균·미네랄과 2~4시간 간격 유지 필요';
-    }
-    meters.push({
-      id: key,
-      label: rxInfo.label,
-      valueText: `${rxInfo.sources.length}종 처방`,
-      compactText: rxInfo.sources[0] || rxInfo.label,
-      ratioPct: tone === 'danger' ? 85 : tone === 'caution' ? 60 : 35,
-      tone,
-      sources: rxInfo.sources,
-      note,
     });
   }
 
