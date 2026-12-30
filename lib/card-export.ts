@@ -87,11 +87,14 @@ export function renderPharmacistCardPng(
 
   ctx.fillStyle = '#4B5049';
   ctx.font = '500 22px "IBM Plex Mono", "Pretendard", sans-serif';
-  ctx.fillText(
-    `아세트아미노펜 ${dose.acetaminophenMg}mg / 한도 ${dose.acetaminophenLimitMg}mg   ·   카페인 ${dose.caffeineMg}mg / 권고 ${dose.caffeineLimitMg}mg`,
-    102,
-    304
-  );
+  const meterSummaryLine =
+    dose.meters.length > 0
+      ? dose.meters
+          .slice(0, 3)
+          .map((m) => m.compactText)
+          .join('   ·   ')
+      : `선택 항목 ${entries.length}건 · 누적 주의 성분 없음`;
+  ctx.fillText(meterSummaryLine.slice(0, 62), 102, 304);
 
   // Section 1: 24-hour schedule table
   let y = 374;

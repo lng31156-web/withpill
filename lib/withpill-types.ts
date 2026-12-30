@@ -318,14 +318,26 @@ export interface ClockEntry {
   nsaidCount: number;
 }
 
+export interface ActiveIngredientMeter {
+  id: string;
+  label: string;
+  valueText: string;
+  compactText: string;
+  ratioPct: number;
+  tone: 'safe' | 'caution' | 'danger';
+  sources: string[];
+  note?: string;
+}
+
 export interface ActiveDoseSummary {
   acetaminophenMg: number;
-  acetaminophenLimitMg: number; // 4000 (3000 with alcohol/liver risk)
+  acetaminophenLimitMg: number; // 4000 (2000 with alcohol/liver risk)
   caffeineMg: number;
   caffeineLimitMg: number; // 400
   nsaidCount: number;
   bleedingRiskCount: number;
   hasAlcohol: boolean;
+  meters: ActiveIngredientMeter[];
 }
 
 export interface SavedCabinet {

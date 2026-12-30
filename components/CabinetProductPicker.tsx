@@ -24,6 +24,8 @@ interface CabinetProductPickerProps {
   medIds: string[];
   itemIds: string[];
   liveWeek: string;
+  defaultOpen?: boolean;
+  onViewClock?: () => void;
   onToggleMed: (id: string) => void;
   onClearMeds: () => void;
   onToggleItem: (item: GenRankRankedBrand) => void;
@@ -35,11 +37,13 @@ export default function CabinetProductPicker({
   medIds,
   itemIds,
   liveWeek,
+  defaultOpen = false,
+  onViewClock,
   onToggleMed,
   onClearMeds,
   onToggleItem,
 }: CabinetProductPickerProps) {
-  const [open, setOpen] = useState(false);
+  const [open, setOpen] = useState(defaultOpen);
   const [activeCatKey, setActiveCatKey] = useState<string>('products-health-otc');
   const [searchQuery, setSearchQuery] = useState('');
   const [searchResults, setSearchResults] = useState<GenRankRankedBrand[] | null>(null);
@@ -101,7 +105,7 @@ export default function CabinetProductPicker({
     <section
       id="product-picker"
       aria-label="약·영양제·음료 직접 추가"
-      className="mt-6 paper-sheet rounded-xl p-4 sm:p-5"
+      className="mt-4 paper-sheet rounded-xl p-4 sm:p-5"
     >
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="min-w-0">
@@ -113,17 +117,27 @@ export default function CabinetProductPicker({
             <strong className="font-mono-num text-[var(--ink)]">{itemIds.length}종</strong>
           </p>
         </div>
-        <button
-          type="button"
-          onClick={() => setOpen((v) => !v)}
-          className="inline-flex items-center gap-1.5 rounded-lg border border-[var(--ink)] bg-white px-3 py-1.5 text-[12px] font-semibold text-[var(--ink)] hover:bg-[var(--parchment)] cursor-pointer"
-        >
-          {open ? '목록 접기' : '직접 고르기 · 실시간 검색'}
-          <ChevronDown className={`h-3.5 w-3.5 transition-transform ${open ? 'rotate-180' : ''}`} />
-        </button>
+        {onViewClock ? (
+          <button
+            type="button"
+            onClick={onViewClock}
+            className="inline-flex items-center gap-1.5 rounded-lg bg-[var(--ink)] px-3 py-1.5 text-[12px] font-semibold text-white hover:bg-black cursor-pointer"
+          >
+            24시간 시계 · 충돌 확인
+          </button>
+        ) : (
+          <button
+            type="button"
+            onClick={() => setOpen((v) => !v)}
+            className="inline-flex items-center gap-1.5 rounded-lg border border-[var(--ink)] bg-white px-3 py-1.5 text-[12px] font-semibold text-[var(--ink)] hover:bg-[var(--parchment)] cursor-pointer"
+          >
+            {open ? '목록 접기' : '직접 고르기 · 실시간 검색'}
+            <ChevronDown className={`h-3.5 w-3.5 transition-transform ${open ? 'rotate-180' : ''}`} />
+          </button>
+        )}
       </div>
 
-      {open && (
+      {(open || defaultOpen) && (
         <div className="mt-4 grid gap-5 border-t border-[var(--hairline)] pt-4 lg:grid-cols-[310px_1fr]">
           {/* LEFT: 14 Korean Chronic Rx Meds + None Option */}
           <div className="min-w-0">

@@ -41,6 +41,7 @@ interface PrescriptionScannerCardProps {
   onRemoveDetectedMed: (medId: string) => void;
   onRemoveDetectedItem: (itemId: string) => void;
   onSelectNoPrescription: () => void;
+  onViewClock?: () => void;
 }
 
 export default function PrescriptionScannerCard({
@@ -50,6 +51,7 @@ export default function PrescriptionScannerCard({
   onRemoveDetectedMed,
   onRemoveDetectedItem,
   onSelectNoPrescription,
+  onViewClock,
 }: PrescriptionScannerCardProps) {
   const [scanText, setScanText] = useState('');
   const [scanLoading, setScanLoading] = useState(false);
@@ -464,11 +466,15 @@ export default function PrescriptionScannerCard({
             <p className="font-semibold">{scanFeedback.msg}</p>
             <button
               type="button"
-              onClick={() =>
-                document
-                  .getElementById('clock-workbench')
-                  ?.scrollIntoView({ behavior: 'smooth', block: 'start' })
-              }
+              onClick={() => {
+                if (onViewClock) {
+                  onViewClock();
+                } else {
+                  document
+                    .getElementById('clock-workbench')
+                    ?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+                }
+              }}
               className="inline-flex shrink-0 items-center gap-1 rounded bg-[var(--ink)] px-2.5 py-1 text-[11px] font-semibold text-white cursor-pointer"
             >
               24시간 시계 보기

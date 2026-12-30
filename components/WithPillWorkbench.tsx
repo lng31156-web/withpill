@@ -11,16 +11,20 @@ import {
   Check,
   CheckCircle2,
   ChevronDown,
+  Clock,
   Copy,
   Download,
   ExternalLink,
+  Globe2,
   Minus,
+  Pill,
   Plus,
   RotateCcw,
   Share2,
   ShieldAlert,
   ShieldCheck,
   Sparkles,
+  Stethoscope,
   Trash2,
   X,
 } from 'lucide-react';
@@ -55,6 +59,8 @@ import {
   type SavedCabinet,
   type WithPillDataBundle,
 } from '@/lib/withpill-types';
+
+type WorkbenchTab = 'clock' | 'symptom' | 'picker' | 'global';
 
 function resolvePresetItemIds(keywords: string[], allItems: GenRankRankedBrand[]): string[] {
   const picked: string[] = [];
@@ -106,6 +112,7 @@ export default function WithPillWorkbench({
     [defaultPreset.matchKeywords, data.allItems]
   );
 
+  const [activeTab, setActiveTab] = useState<WorkbenchTab>('clock');
   const [activePresetId, setActivePresetId] = useState<string | null>(
     initialMedIds?.length || initialItemIds?.length ? null : defaultPreset.id
   );
@@ -192,6 +199,15 @@ export default function WithPillWorkbench({
   ).length;
   const spacingCount = activeConflicts.filter((c) => c.rule.severity === 'SPACING').length;
 
+  function switchTab(nextTab: WorkbenchTab, scrollToTabs = false) {
+    setActiveTab(nextTab);
+    if (scrollToTabs) {
+      window.setTimeout(() => {
+        document.getElementById('workbench-tabs')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      }, 30);
+    }
+  }
+
   function applyPreset(presetId: string) {
     const preset = SCENARIO_PRESETS.find((p) => p.id === presetId);
     if (!preset) return;
@@ -201,6 +217,7 @@ export default function WithPillWorkbench({
     setCustomHours({});
     setAutoSpacedBanner(null);
     setSelectedEntryId(null);
+    setActiveTab('clock');
   }
 
   function handleSelectNoPrescription() {
@@ -209,7 +226,6 @@ export default function WithPillWorkbench({
     setScanOpen(false);
     setAutoSpacedBanner(null);
     showToast('복용 중인 처방약 없음으로 설정했습니다. 상비약·음주·성분 중복만 바로 점검합니다.');
-    document.getElementById('symptom-brief')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
   }
 
   function toggleMed(id: string) {
@@ -265,7 +281,7 @@ export default function WithPillWorkbench({
     setCustomHours({});
     setAutoSpacedBanner(null);
     showToast(`AI 동시 언급 쌍(${brandA} + ${brandB})을 24시간 시계에 올려 검증합니다.`);
-    document.getElementById('clock-workbench')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    switchTab('clock', true);
   }
 
   function adjustEntryHour(entryId: string, delta: number) {
@@ -526,6 +542,10 @@ export default function WithPillWorkbench({
             onRemoveDetectedMed={(id) => setMedIds((prev) => prev.filter((x) => x !== id))}
             onRemoveDetectedItem={(id) => setItemIds((prev) => prev.filter((x) => x !== id))}
             onSelectNoPrescription={handleSelectNoPrescription}
+            onViewClock={() => {
+              setScanOpen(false);
+              switchTab('clock', true);
+            }}
           />
         )}
       </section>
@@ -544,37 +564,155 @@ export default function WithPillWorkbench({
         onCheckFreshness={() => void handleCheckFreshness()}
       />
 
-      {/* PRIMARY ACTION: Symptom -> GenRank DUR Reverse Filter */}
-      <SymptomBriefPanel
-        activeMedIds={medIds}
-        weekStart={liveWeek}
-        onOpenPrescriptionScan={() => {
-          setScanOpen(true);
-          window.scrollTo({ top: 0, behavior: 'smooth' });
-        }}
-        onSelectNoPrescription={handleSelectNoPrescription}
-        onToast={showToast}
-        onApplyToClock={(nextMeds, nextItems, symptomLabel) => {
-          setActivePresetId(null);
-          setMedIds(nextMeds);
-          setItemIds(nextItems);
-          const resolved = nextItems
-            .map((id) => itemMap.get(id))
-            .filter((x): x is GenRankRankedBrand => Boolean(x));
-          const freshEntries = buildClockEntries(nextMeds, resolved, rhythm, {});
-          const spaced = autoSpaceSchedule(freshEntries, rhythm, bundleLite);
-          const nextHourMap: Record<string, number> = {};
-          for (const e of spaced.entries) nextHourMap[e.id] = e.hour;
-          setCustomHours(nextHourMap);
-          setSelectedEntryId(null);
-          setAutoSpacedBanner(`'${symptomLabel}' 안전 후보만 24시간 시계에 배치했습니다.`);
-          showToast('안전 후보를 24시간 시계에 적용했습니다.');
-          document.getElementById('clock-workbench')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
-        }}
-      />
+      {/* TOP WORKSPACE TABS: Eliminate long vertical scrolling while keeping all panels SSR-accessible */}
+      <div
+        id="workbench-tabs"
+        role="tablist"
+        aria-label="같이 삼키면 작업 탭"
+        className="mt-4 scroll-mt-16 grid grid-cols-2 gap-1.5 rounded-xl border border-[var(--hairline-strong)] bg-white p-1.5 shadow-[0_1px_2px_rgba(23,25,22,0.04)] sm:grid-cols-4"
+      >
+        {(
+          [
+            {
+              id: 'clock' as const,
+              label: '24시간 시계 · 충돌',
+              mobileLabel: '24시간 시계',
+              icon: Clock,
+              badge:
+                entries.length === 0
+                  ? '비어있음'
+                  : dangerCount > 0
+                    ? `경고 ${dangerCount}`
+                    : spacingCount > 0
+                      ? `간격 ${spacingCount}`
+                      : '안전',
+              badgeTone:
+                entries.length === 0
+                  ? 'neutral'
+                  : dangerCount > 0
+                    ? 'danger'
+                    : spacingCount > 0
+                      ? 'caution'
+                      : 'safe',
+            },
+            {
+              id: 'symptom' as const,
+              label: '증상 약국 상담표',
+              mobileLabel: '증상 상담표',
+              icon: Stethoscope,
+              badge: medIds.length > 0 ? `처방 ${medIds.length}` : '처방 없음',
+              badgeTone: 'neutral' as const,
+            },
+            {
+              id: 'picker' as const,
+              label: '약·영양제 추가',
+              mobileLabel: '약·영양제 추가',
+              icon: Pill,
+              badge: `${entries.length}개`,
+              badgeTone: 'neutral' as const,
+            },
+            {
+              id: 'global' as const,
+              label: '한·미·일 데이터',
+              mobileLabel: '한·미·일 발견',
+              icon: Globe2,
+              badge: '3개국',
+              badgeTone: 'neutral' as const,
+            },
+          ] as const
+        ).map((tab) => {
+          const Icon = tab.icon;
+          const active = activeTab === tab.id;
+          return (
+            <button
+              key={tab.id}
+              id={`tab-${tab.id}`}
+              type="button"
+              role="tab"
+              aria-selected={active}
+              aria-controls={`panel-${tab.id}`}
+              onClick={() => setActiveTab(tab.id)}
+              className={`flex min-w-0 items-center justify-between gap-1.5 rounded-lg px-2.5 py-2 text-left text-[12px] font-bold transition-colors cursor-pointer sm:px-3 ${
+                active
+                  ? 'bg-[var(--ink)] text-white shadow-xs'
+                  : 'bg-[var(--paper)] text-[var(--ink)] hover:bg-[var(--parchment)]'
+              }`}
+            >
+              <span className="inline-flex min-w-0 items-center gap-1.5">
+                <Icon className={`h-3.5 w-3.5 shrink-0 ${active ? 'text-[#86efac]' : 'text-[var(--pharmacy)]'}`} />
+                <span className="truncate sm:hidden">{tab.mobileLabel}</span>
+                <span className="hidden truncate sm:inline">{tab.label}</span>
+              </span>
+              <span
+                className={`font-mono-num shrink-0 rounded px-1.5 py-0.5 text-[10px] font-bold ${
+                  active
+                    ? tab.badgeTone === 'danger'
+                      ? 'bg-[var(--vermilion)] text-white'
+                      : tab.badgeTone === 'safe'
+                        ? 'bg-[var(--pharmacy)] text-white'
+                        : 'bg-white/15 text-white'
+                    : tab.badgeTone === 'danger'
+                      ? 'bg-[var(--vermilion-soft)] text-[var(--vermilion)]'
+                      : tab.badgeTone === 'caution'
+                        ? 'bg-[var(--ochre-soft)] text-[var(--ochre)]'
+                        : tab.badgeTone === 'safe'
+                          ? 'bg-[var(--pharmacy-soft)] text-[var(--pharmacy)]'
+                          : 'bg-white text-[var(--ink-muted)] border border-[var(--hairline)]'
+                }`}
+              >
+                {tab.badge}
+              </span>
+            </button>
+          );
+        })}
+      </div>
 
-      {/* MAIN WORKBENCH: 24H PILL CLOCK + CONFLICT VERDICT */}
-      <section id="clock-workbench" className="mt-5 scroll-mt-20 grid gap-5 lg:grid-cols-[390px_1fr]">
+      {/* TAB 2 PANEL: Symptom -> GenRank DUR Reverse Filter (kept in SSR DOM via hidden) */}
+      <div
+        id="panel-symptom"
+        role="tabpanel"
+        aria-labelledby="tab-symptom"
+        hidden={activeTab !== 'symptom'}
+        className={activeTab === 'symptom' ? 'block' : 'hidden'}
+      >
+        <SymptomBriefPanel
+          activeMedIds={medIds}
+          weekStart={liveWeek}
+          onOpenPrescriptionScan={() => {
+            setScanOpen(true);
+            window.scrollTo({ top: 0, behavior: 'smooth' });
+          }}
+          onSelectNoPrescription={handleSelectNoPrescription}
+          onToast={showToast}
+          onApplyToClock={(nextMeds, nextItems, symptomLabel) => {
+            setActivePresetId(null);
+            setMedIds(nextMeds);
+            setItemIds(nextItems);
+            const resolved = nextItems
+              .map((id) => itemMap.get(id))
+              .filter((x): x is GenRankRankedBrand => Boolean(x));
+            const freshEntries = buildClockEntries(nextMeds, resolved, rhythm, {});
+            const spaced = autoSpaceSchedule(freshEntries, rhythm, bundleLite);
+            const nextHourMap: Record<string, number> = {};
+            for (const e of spaced.entries) nextHourMap[e.id] = e.hour;
+            setCustomHours(nextHourMap);
+            setSelectedEntryId(null);
+            setAutoSpacedBanner(`'${symptomLabel}' 안전 후보만 24시간 시계에 배치했습니다.`);
+            showToast('안전 후보를 24시간 시계에 적용했습니다.');
+            switchTab('clock', true);
+          }}
+        />
+      </div>
+
+      {/* TAB 1 PANEL: 24H PILL CLOCK + DYNAMIC INGREDIENT METERS + CONFLICT VERDICT */}
+      <div
+        id="panel-clock"
+        role="tabpanel"
+        aria-labelledby="tab-clock"
+        hidden={activeTab !== 'clock'}
+        className={activeTab === 'clock' ? 'block' : 'hidden'}
+      >
+      <section id="clock-workbench" className="mt-4 scroll-mt-20 grid gap-5 lg:grid-cols-[390px_1fr]">
         {/* LEFT: 24h Pill Clock + Official MFDS Dosage + Compact Dose Bar */}
         <div className="min-w-0 space-y-4">
           <div className="paper-sheet rounded-xl p-4">
@@ -757,62 +895,69 @@ export default function WithPillWorkbench({
             )}
           </div>
 
-          {/* Hidden Active Ingredient Cumulative Meter */}
-          <div className="paper-sheet rounded-xl p-4 space-y-2.5">
-            <div>
-              <div className="flex items-baseline justify-between text-[12px]">
-                <span className="font-semibold text-[var(--ink)]">아세트아미노펜 합산</span>
-                <span
-                  className={`font-mono-num font-semibold ${
-                    dose.acetaminophenMg >= 800 || (dose.hasAlcohol && dose.acetaminophenMg > 0)
-                      ? 'text-[var(--vermilion)]'
-                      : 'text-[var(--ink-muted)]'
-                  }`}
-                >
-                  {dose.acetaminophenMg} / {dose.acetaminophenLimitMg.toLocaleString()}mg
+          {/* Dynamic Selected-Drug Active Ingredient Cumulative Meter (only shows present ingredients; hides when empty) */}
+          {entries.length > 0 && dose.meters.length > 0 && (
+            <div className="paper-sheet rounded-xl p-4 space-y-3" data-testid="active-ingredient-meters">
+              <div className="flex items-center justify-between gap-2 border-b border-[var(--hairline)] pb-2">
+                <h3 className="text-[12.5px] font-bold text-[var(--ink)]">
+                  선택 약품 성분 합산
+                </h3>
+                <span className="font-mono-num text-[11px] font-semibold text-[var(--ink-subtle)]">
+                  {dose.meters.length}개 성분
                 </span>
               </div>
-              <div className="mt-1 h-1.5 w-full overflow-hidden rounded-full bg-[var(--parchment)]">
-                <div
-                  className={`h-full transition-all ${
-                    dose.acetaminophenMg >= 800 || (dose.hasAlcohol && dose.acetaminophenMg > 0)
-                      ? 'bg-[var(--vermilion)]'
-                      : 'bg-[var(--pharmacy)]'
-                  }`}
-                  style={{
-                    width: `${Math.min(100, (dose.acetaminophenMg / Math.max(1, dose.acetaminophenLimitMg)) * 100)}%`,
-                  }}
-                />
-              </div>
-            </div>
 
-            <div>
-              <div className="flex items-baseline justify-between text-[12px]">
-                <span className="font-semibold text-[var(--ink)]">카페인 합산</span>
-                <span
-                  className={`font-mono-num font-semibold ${
-                    dose.caffeineMg >= 250 ? 'text-[var(--ochre)]' : 'text-[var(--ink-muted)]'
-                  }`}
-                >
-                  {dose.caffeineMg} / {dose.caffeineLimitMg}mg
-                </span>
-              </div>
-              <div className="mt-1 h-1.5 w-full overflow-hidden rounded-full bg-[var(--parchment)]">
-                <div
-                  className={`h-full transition-all ${
-                    dose.caffeineMg >= 300
+              <div className="space-y-2.5">
+                {dose.meters.map((meter) => {
+                  const valueColor =
+                    meter.tone === 'danger'
+                      ? 'text-[var(--vermilion)]'
+                      : meter.tone === 'caution'
+                        ? 'text-[var(--ochre)]'
+                        : 'text-[var(--pharmacy)]';
+                  const barColor =
+                    meter.tone === 'danger'
                       ? 'bg-[var(--vermilion)]'
-                      : dose.caffeineMg >= 180
+                      : meter.tone === 'caution'
                         ? 'bg-[var(--ochre)]'
-                        : 'bg-[var(--pharmacy)]'
-                  }`}
-                  style={{
-                    width: `${Math.min(100, (dose.caffeineMg / dose.caffeineLimitMg) * 100)}%`,
-                  }}
-                />
+                        : 'bg-[var(--pharmacy)]';
+
+                  return (
+                    <div key={meter.id}>
+                      <div className="flex items-baseline justify-between gap-2 text-[12px]">
+                        <span className="truncate font-semibold text-[var(--ink)]">{meter.label}</span>
+                        <span className={`font-mono-num shrink-0 font-semibold ${valueColor}`}>
+                          {meter.valueText}
+                        </span>
+                      </div>
+                      <div className="mt-1 h-1.5 w-full overflow-hidden rounded-full bg-[var(--parchment)]">
+                        <div
+                          className={`h-full transition-all ${barColor}`}
+                          style={{ width: `${Math.max(8, Math.min(100, meter.ratioPct))}%` }}
+                        />
+                      </div>
+                      <div className="mt-1 flex flex-wrap items-center justify-between gap-x-2 gap-y-0.5 text-[10.5px] text-[var(--ink-subtle)]">
+                        <span className="truncate">{meter.sources.join(' · ')}</span>
+                        {meter.note && (
+                          <span
+                            className={`font-medium ${
+                              meter.tone === 'danger'
+                                ? 'text-[var(--vermilion)]'
+                                : meter.tone === 'caution'
+                                  ? 'text-[var(--ochre)]'
+                                  : 'text-[var(--ink-muted)]'
+                            }`}
+                          >
+                            {meter.note}
+                          </span>
+                        )}
+                      </div>
+                    </div>
+                  );
+                })}
               </div>
             </div>
-          </div>
+          )}
         </div>
 
         {/* RIGHT: Conflict Verdict + Inline GenRank Source Links + Verbatim Quotes */}
@@ -836,7 +981,15 @@ export default function WithPillWorkbench({
                 )}
               </div>
 
-              <div className="flex items-center gap-1.5">
+              <div className="flex flex-wrap items-center gap-1.5">
+                <button
+                  type="button"
+                  onClick={() => switchTab('picker', true)}
+                  className="inline-flex items-center gap-1 rounded border border-[var(--pharmacy)] bg-[var(--pharmacy-soft)] px-2 py-1 text-[11.5px] font-bold text-[var(--pharmacy)] hover:bg-[#dff0e6] cursor-pointer"
+                >
+                  <Plus className="h-3.5 w-3.5" />
+                  약 추가
+                </button>
                 <button
                   type="button"
                   onClick={handleSaveCabinet}
@@ -1092,27 +1245,46 @@ export default function WithPillWorkbench({
           )}
         </div>
       </section>
+      </div>
 
-      {/* UNIQUE DATA DISCOVERY: 3-Country (ko/en/ja) Gap + /graph Co-Mention Duplicate Minefield */}
-      <CrossCountryDiscoveryCard
-        crossCountry={data.crossCountryDiscovery}
-        coMention={data.coMentionMinefield}
-        liveWeek={liveWeek}
-        compact
-        onTestPairInClock={handleTestCoMentionPair}
-      />
+      {/* TAB 3 PANEL: 180-PRODUCT CATALOG & LIVE SEARCH (expanded by default inside tab) */}
+      <div
+        id="panel-picker"
+        role="tabpanel"
+        aria-labelledby="tab-picker"
+        hidden={activeTab !== 'picker'}
+        className={activeTab === 'picker' ? 'block' : 'hidden'}
+      >
+        <CabinetProductPicker
+          categories={data.categories}
+          categoryOrder={data.categoryOrder}
+          medIds={medIds}
+          itemIds={itemIds}
+          liveWeek={liveWeek}
+          defaultOpen
+          onViewClock={() => switchTab('clock', true)}
+          onToggleMed={toggleMed}
+          onClearMeds={handleSelectNoPrescription}
+          onToggleItem={toggleItem}
+        />
+      </div>
 
-      {/* COLLAPSIBLE 180-PRODUCT CATALOG & LIVE SEARCH DRAWER */}
-      <CabinetProductPicker
-        categories={data.categories}
-        categoryOrder={data.categoryOrder}
-        medIds={medIds}
-        itemIds={itemIds}
-        liveWeek={liveWeek}
-        onToggleMed={toggleMed}
-        onClearMeds={handleSelectNoPrescription}
-        onToggleItem={toggleItem}
-      />
+      {/* TAB 4 PANEL: 3-Country (ko/en/ja) Gap + /graph Co-Mention Duplicate Minefield */}
+      <div
+        id="panel-global"
+        role="tabpanel"
+        aria-labelledby="tab-global"
+        hidden={activeTab !== 'global'}
+        className={activeTab === 'global' ? 'block' : 'hidden'}
+      >
+        <CrossCountryDiscoveryCard
+          crossCountry={data.crossCountryDiscovery}
+          coMention={data.coMentionMinefield}
+          liveWeek={liveWeek}
+          compact
+          onTestPairInClock={handleTestCoMentionPair}
+        />
+      </div>
 
       {/* MOBILE STICKY BOTTOM DOCK */}
       <div className="fixed inset-x-0 bottom-0 z-40 border-t border-[var(--hairline-strong)] bg-[var(--surface)]/95 px-4 py-2.5 backdrop-blur md:hidden">
@@ -1120,35 +1292,50 @@ export default function WithPillWorkbench({
           <div className="min-w-0">
             <div
               className={`text-[12.5px] font-bold ${
-                dangerCount > 0
-                  ? 'text-[var(--vermilion)]'
-                  : spacingCount > 0
-                    ? 'text-[var(--ochre)]'
-                    : 'text-[var(--pharmacy)]'
+                entries.length === 0
+                  ? 'text-[var(--ink-muted)]'
+                  : dangerCount > 0
+                    ? 'text-[var(--vermilion)]'
+                    : spacingCount > 0
+                      ? 'text-[var(--ochre)]'
+                      : 'text-[var(--pharmacy)]'
               }`}
             >
-              {dangerCount > 0
-                ? `병용 경고 ${dangerCount}건`
-                : spacingCount > 0
-                  ? `시간 띄우기 ${spacingCount}건`
-                  : '충돌 없음'}
+              {entries.length === 0
+                ? '약통 비어 있음'
+                : dangerCount > 0
+                  ? `병용 경고 ${dangerCount}건`
+                  : spacingCount > 0
+                    ? `시간 띄우기 ${spacingCount}건`
+                    : '충돌 없음'}
             </div>
             <div className="font-mono-num truncate text-[10.5px] text-[var(--ink-muted)]">
-              APAP {dose.acetaminophenMg}mg · 카페인 {dose.caffeineMg}mg
+              {entries.length === 0
+                ? '약을 선택하면 성분을 자동 합산합니다'
+                : dose.meters.length > 0
+                  ? dose.meters
+                      .slice(0, 2)
+                      .map((m) => m.compactText)
+                      .join(' · ')
+                  : `선택 ${entries.length}건 · 누적 주의 성분 없음`}
             </div>
           </div>
           <div className="flex shrink-0 items-center gap-1.5">
             <button
               type="button"
-              onClick={handleAutoSpace}
+              onClick={() => {
+                if (activeTab !== 'clock') switchTab('clock', true);
+                else handleAutoSpace();
+              }}
               className="rounded-md bg-[var(--ink)] px-3 py-1.5 text-[11.5px] font-semibold text-white cursor-pointer"
             >
-              자동 띄우기
+              {activeTab !== 'clock' ? '시계 보기' : '자동 띄우기'}
             </button>
             <button
               type="button"
               onClick={handleDownloadIcs}
-              className="rounded-md border border-[var(--ink)] bg-white px-2.5 py-1.5 text-[11.5px] font-semibold text-[var(--ink)] cursor-pointer"
+              disabled={entries.length === 0}
+              className="rounded-md border border-[var(--ink)] bg-white px-2.5 py-1.5 text-[11.5px] font-semibold text-[var(--ink)] disabled:opacity-40 cursor-pointer"
             >
               .ics
             </button>

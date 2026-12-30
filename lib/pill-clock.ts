@@ -1,6 +1,7 @@
 import { INTERACTION_RULES, PRESCRIPTION_MEDS } from './dur-rules';
 import type {
   ActiveDoseSummary,
+  ActiveIngredientMeter,
   ClockEntry,
   DailyRhythm,
   EvaluatedConflict,
@@ -163,23 +164,378 @@ export function computeActiveDoseSummary(entries: ClockEntry[]): ActiveDoseSumma
   let hasAlcohol = false;
 
   const bleedTags: IngredientTag[] = ['warfarin', 'antithrombotic', 'antiplatelet', 'nsaid', 'omega3', 'red_ginseng'];
+  const mineralTags: IngredientTag[] = ['multivitamin_mineral', 'iron_high', 'dairy_calcium'];
+
+  const apapSources: string[] = [];
+  const cafSources: string[] = [];
+  const nsaidSources: string[] = [];
+  const decongestantSources: string[] = [];
+  const antihistamineSources: string[] = [];
+  const bleedSources: string[] = [];
+  const mineralSources: string[] = [];
+  const vitCSources: string[] = [];
+  const omega3Sources: string[] = [];
+  const ginsengSources: string[] = [];
+  const probioticSources: string[] = [];
+  const luteinSources: string[] = [];
+  const alcoholSources: string[] = [];
+  const teaTanninSources: string[] = [];
+  const proteinSources: string[] = [];
+  const rxClassMap = new Map<string, { label: string; sources: string[]; note?: string; tone: 'safe' | 'caution' | 'danger' }>();
+
+  const hasTag = (tag: IngredientTag) => entries.some((e) => e.tags.includes(tag));
+  const hasBp = hasTag('antihypertensive') || hasTag('ccb') || hasTag('arb_acei');
+  const hasAntithrombotic = hasTag('warfarin') || hasTag('antithrombotic') || hasTag('antiplatelet');
+  const hasThyroid = hasTag('levothyroxine');
+  const hasAntibiotic = hasTag('antibiotic') || hasTag('antibiotic_chelate');
+  const hasChelateAntibiotic = hasTag('antibiotic_chelate');
+  const hasOsteoporosis = hasTag('bisphosphonate');
+  const hasStatin = hasTag('statin');
+  const hasMetformin = hasTag('metformin') || hasTag('antidiabetic');
+  const hasCns = hasTag('cns_depressant');
 
   for (const e of entries) {
-    acetaminophenMg += e.acetaminophenMg;
-    caffeineMg += e.caffeineMg;
-    nsaidCount += e.nsaidCount;
-    if (e.tags.some((t) => bleedTags.includes(t))) bleedingRiskCount += 1;
-    if (e.tags.includes('alcohol') || e.tags.includes('hangover_aid')) hasAlcohol = true;
+    const cleanName = e.shortLabel.replace(/…$/, '');
+    if (e.acetaminophenMg > 0) {
+      acetaminophenMg += e.acetaminophenMg;
+      apapSources.push(`${cleanName} ${e.acetaminophenMg}mg`);
+    }
+    if (e.caffeineMg > 0) {
+      caffeineMg += e.caffeineMg;
+      cafSources.push(`${cleanName} ${e.caffeineMg}mg`);
+    }
+    if (e.nsaidCount > 0 || e.tags.includes('nsaid')) {
+      nsaidCount += Math.max(1, e.nsaidCount);
+      nsaidSources.push(cleanName);
+    }
+    if (e.tags.includes('decongestant')) decongestantSources.push(cleanName);
+    if (e.tags.includes('antihistamine')) antihistamineSources.push(cleanName);
+    if (e.tags.some((t) => bleedTags.includes(t))) {
+      bleedingRiskCount += 1;
+      bleedSources.push(cleanName);
+    }
+    if (e.tags.some((t) => mineralTags.includes(t))) mineralSources.push(cleanName);
+    if (e.tags.includes('vitamin_c')) vitCSources.push(cleanName);
+    if (e.tags.includes('omega3')) omega3Sources.push(cleanName);
+    if (e.tags.includes('red_ginseng')) ginsengSources.push(cleanName);
+    if (e.tags.includes('probiotics')) probioticSources.push(cleanName);
+    if (e.tags.includes('lutein')) luteinSources.push(cleanName);
+    if (e.tags.includes('alcohol') || e.tags.includes('hangover_aid')) {
+      hasAlcohol = true;
+      alcoholSources.push(cleanName);
+    }
+    if (e.tags.includes('tea_tannin')) teaTanninSources.push(cleanName);
+    if (e.tags.includes('creatine_protein')) proteinSources.push(cleanName);
+
+    if (e.kind === 'rx') {
+      if (e.tags.includes('statin')) {
+        const cur = rxClassMap.get('rx-statin') || { label: '스타틴 (고지혈증 처방 성분)', sources: [], tone: 'safe' as const };
+        cur.sources.push(cleanName);
+        rxClassMap.set('rx-statin', cur);
+      } else if (e.tags.includes('antihypertensive')) {
+        const cur = rxClassMap.get('rx-bp') || { label: '혈압 강하 성분 (처방약)', sources: [], tone: 'safe' as const };
+        cur.sources.push(cleanName);
+        rxClassMap.set('rx-bp', cur);
+      } else if (e.tags.includes('levothyroxine')) {
+        const cur = rxClassMap.get('rx-thyroid') || { label: '레보티록신 (갑상선호르몬)', sources: [], tone: 'safe' as const };
+        cur.sources.push(cleanName);
+        rxClassMap.set('rx-thyroid', cur);
+      } else if (e.tags.includes('antibiotic')) {
+        const cur = rxClassMap.get('rx-abx') || { label: '항생제 성분', sources: [], tone: 'safe' as const };
+        cur.sources.push(cleanName);
+        rxClassMap.set('rx-abx', cur);
+      } else if (e.tags.includes('antidiabetic')) {
+        const cur = rxClassMap.get('rx-dm') || { label: '혈당 강하 성분 (메트포르민 등)', sources: [], tone: 'safe' as const };
+        cur.sources.push(cleanName);
+        rxClassMap.set('rx-dm', cur);
+      } else if (e.tags.includes('ppi_acid')) {
+        const cur = rxClassMap.get('rx-ppi') || { label: '위산 억제 성분 (PPI/P-CAB)', sources: [], tone: 'safe' as const };
+        cur.sources.push(cleanName);
+        rxClassMap.set('rx-ppi', cur);
+      } else if (e.tags.includes('bisphosphonate')) {
+        const cur = rxClassMap.get('rx-osteo') || { label: '비스포스포네이트 (골다공증약)', sources: [], tone: 'safe' as const };
+        cur.sources.push(cleanName);
+        rxClassMap.set('rx-osteo', cur);
+      } else if (e.tags.includes('cns_depressant')) {
+        const cur = rxClassMap.get('rx-cns') || { label: '중추신경 진정 성분 (수면·항불안)', sources: [], tone: 'safe' as const };
+        cur.sources.push(cleanName);
+        rxClassMap.set('rx-cns', cur);
+      }
+    }
   }
+
+  const acetaminophenLimitMg = hasAlcohol ? 2000 : 4000;
+  const caffeineLimitMg = 400;
+  const meters: ActiveIngredientMeter[] = [];
+
+  if (acetaminophenMg > 0) {
+    const tone: ActiveIngredientMeter['tone'] =
+      hasAlcohol || acetaminophenMg >= 800
+        ? 'danger'
+        : acetaminophenMg >= 600
+          ? 'caution'
+          : 'safe';
+    meters.push({
+      id: 'apap',
+      label: '아세트아미노펜 합산',
+      valueText: `${acetaminophenMg.toLocaleString()} / ${acetaminophenLimitMg.toLocaleString()}mg`,
+      compactText: `아세트아미노펜 ${acetaminophenMg}mg`,
+      ratioPct: Math.min(100, Math.round((acetaminophenMg / Math.max(1, acetaminophenLimitMg)) * 100)),
+      tone,
+      sources: apapSources,
+      note: hasAlcohol
+        ? '음주·숙취 동반으로 간독성 위험 상승 (당일 복용 금지)'
+        : apapSources.length >= 2
+          ? '복수 제품에 동일 성분 중복 포함'
+          : undefined,
+    });
+  }
+
+  if (caffeineMg > 0) {
+    const tone: ActiveIngredientMeter['tone'] =
+      caffeineMg >= 300 ? 'danger' : caffeineMg >= 180 ? 'caution' : 'safe';
+    meters.push({
+      id: 'caffeine',
+      label: '카페인 합산',
+      valueText: `${caffeineMg.toLocaleString()} / ${caffeineLimitMg}mg`,
+      compactText: `카페인 ${caffeineMg}mg`,
+      ratioPct: Math.min(100, Math.round((caffeineMg / caffeineLimitMg) * 100)),
+      tone,
+      sources: cafSources,
+      note: caffeineMg >= 300 ? '성인 일일 권고량(400mg) 근접' : undefined,
+    });
+  }
+
+  if (nsaidSources.length > 0) {
+    const isDanger = nsaidSources.length >= 2 || hasAntithrombotic || hasTag('arb_acei');
+    meters.push({
+      id: 'nsaid',
+      label: 'NSAIDs 소염진통제',
+      valueText: `${nsaidSources.length}종 / 권장 1종`,
+      compactText: `소염진통제 ${nsaidSources.length}종`,
+      ratioPct: Math.min(100, nsaidSources.length * 50),
+      tone: isDanger ? 'danger' : 'safe',
+      sources: nsaidSources,
+      note:
+        nsaidSources.length >= 2
+          ? '동일 계열 소염진통제 중복 — 위장 출혈·신장 부담 주의'
+          : hasAntithrombotic
+            ? '항응고제·아스피린과 병용 시 출혈 위험'
+            : undefined,
+    });
+  }
+
+  if (decongestantSources.length > 0) {
+    const isDanger = hasBp || decongestantSources.length >= 2;
+    meters.push({
+      id: 'decongestant',
+      label: '혈관수축·코막힘 성분 (에페드린계)',
+      valueText: `${decongestantSources.length}종 포함`,
+      compactText: `코막힘 성분 ${decongestantSources.length}종`,
+      ratioPct: Math.min(100, decongestantSources.length * 55),
+      tone: isDanger ? 'danger' : 'caution',
+      sources: decongestantSources,
+      note: hasBp ? '혈압약 복용 중 혈압 상승·약효 저하 주의' : undefined,
+    });
+  }
+
+  if (antihistamineSources.length > 0) {
+    const isDanger = antihistamineSources.length >= 2 || hasCns || hasAlcohol;
+    meters.push({
+      id: 'antihistamine',
+      label: '항히스타민 (졸음 유발 성분)',
+      valueText: `${antihistamineSources.length}종 / 권장 1종`,
+      compactText: `항히스타민 ${antihistamineSources.length}종`,
+      ratioPct: Math.min(100, antihistamineSources.length * 50),
+      tone: isDanger ? 'danger' : 'safe',
+      sources: antihistamineSources,
+      note: antihistamineSources.length >= 2 ? '항히스타민 중복 — 과도한 졸음·구강건조 주의' : undefined,
+    });
+  }
+
+  if (bleedSources.length >= 2) {
+    meters.push({
+      id: 'bleeding',
+      label: '출혈·항혈전 관여 성분 합산',
+      valueText: `${bleedSources.length}종 중복`,
+      compactText: `출혈 관여 ${bleedSources.length}종`,
+      ratioPct: Math.min(100, bleedSources.length * 40),
+      tone: hasAntithrombotic ? 'danger' : 'caution',
+      sources: bleedSources,
+      note: hasAntithrombotic ? '혈전약과 겹쳐 멍·출혈 위험 증가 — 의사 확인 필요' : '복수 제품이 혈액 응고에 영향',
+    });
+  }
+
+  if (alcoholSources.length > 0) {
+    const isDanger = acetaminophenMg > 0 || hasStatin || hasMetformin || hasCns;
+    meters.push({
+      id: 'alcohol',
+      label: '알코올 · 음주 노출',
+      valueText: `${alcoholSources.length}종 선택`,
+      compactText: `음주 관련 ${alcoholSources.length}종`,
+      ratioPct: Math.min(100, 60 + alcoholSources.length * 20),
+      tone: isDanger ? 'danger' : 'caution',
+      sources: alcoholSources,
+      note:
+        acetaminophenMg > 0
+          ? '아세트아미노펜 동시 복용 금지 (급성 간독성)'
+          : hasStatin
+            ? '스타틴(고지혈증약) 복용 중 음주 시 간효소 상승 주의'
+            : hasMetformin
+              ? '메트포르민(당뇨약) 복용 중 음주 시 유산산증·저혈당 주의'
+              : undefined,
+    });
+  }
+
+  if (mineralSources.length > 0) {
+    const needsGap = hasThyroid || hasChelateAntibiotic || hasOsteoporosis;
+    meters.push({
+      id: 'mineral',
+      label: '미네랄 합산 (칼슘·철분·마그네슘·아연)',
+      valueText: `${mineralSources.length}종 포함`,
+      compactText: `미네랄 ${mineralSources.length}종`,
+      ratioPct: Math.min(100, mineralSources.length * 40),
+      tone: needsGap || mineralSources.length >= 2 ? 'caution' : 'safe',
+      sources: mineralSources,
+      note: needsGap ? '갑상선약·항생제·골다공증약 흡수 방해 — 2~4시간 띄우기' : undefined,
+    });
+  }
+
+  if (vitCSources.length > 0) {
+    const estMg = vitCSources.length * 1000;
+    meters.push({
+      id: 'vitc',
+      label: '비타민C 추정 합산',
+      valueText: `~${estMg.toLocaleString()} / 2,000mg`,
+      compactText: `비타민C ~${estMg.toLocaleString()}mg`,
+      ratioPct: Math.min(100, Math.round((estMg / 2000) * 100)),
+      tone: estMg > 2000 ? 'caution' : 'safe',
+      sources: vitCSources,
+      note: estMg > 2000 ? '성인 일일 상한섭취량(2,000mg) 초과 주의' : undefined,
+    });
+  }
+
+  if (omega3Sources.length > 0 && bleedSources.length < 2) {
+    const estMg = omega3Sources.length * 1000;
+    meters.push({
+      id: 'omega3',
+      label: '오메가3 (EPA·DHA) 추정',
+      valueText: `~${estMg.toLocaleString()} / 3,000mg`,
+      compactText: `오메가3 ~${estMg.toLocaleString()}mg`,
+      ratioPct: Math.min(100, Math.round((estMg / 3000) * 100)),
+      tone: 'safe',
+      sources: omega3Sources,
+    });
+  }
+
+  if (ginsengSources.length > 0 && bleedSources.length < 2) {
+    meters.push({
+      id: 'ginseng',
+      label: '홍삼 (진세노사이드)',
+      valueText: `${ginsengSources.length}종 포함`,
+      compactText: `홍삼 ${ginsengSources.length}종`,
+      ratioPct: Math.min(100, ginsengSources.length * 50),
+      tone: hasMetformin ? 'caution' : 'safe',
+      sources: ginsengSources,
+      note: hasMetformin ? '당뇨약 병용 시 혈당 변동 관찰 필요' : undefined,
+    });
+  }
+
+  if (probioticSources.length > 0) {
+    meters.push({
+      id: 'probiotics',
+      label: '유산균 (프로바이오틱스)',
+      valueText: `${probioticSources.length}종 포함`,
+      compactText: `유산균 ${probioticSources.length}종`,
+      ratioPct: Math.min(100, probioticSources.length * 50),
+      tone: hasAntibiotic ? 'caution' : 'safe',
+      sources: probioticSources,
+      note: hasAntibiotic ? '항생제와 최소 2시간 간격 유지 필요' : undefined,
+    });
+  }
+
+  if (luteinSources.length > 0) {
+    const estMg = luteinSources.length * 20;
+    meters.push({
+      id: 'lutein',
+      label: '루테인·지아잔틴 추정',
+      valueText: `~${estMg} / 20mg`,
+      compactText: `루테인 ~${estMg}mg`,
+      ratioPct: Math.min(100, Math.round((estMg / 20) * 100)),
+      tone: luteinSources.length >= 2 ? 'caution' : 'safe',
+      sources: luteinSources,
+      note: luteinSources.length >= 2 ? '일일 권장량(20mg) 중복 섭취 주의' : undefined,
+    });
+  }
+
+  if (teaTanninSources.length > 0) {
+    const ironPresent = hasTag('iron_high');
+    meters.push({
+      id: 'tannin',
+      label: '차 타닌 성분',
+      valueText: `${teaTanninSources.length}종 포함`,
+      compactText: `타닌 ${teaTanninSources.length}종`,
+      ratioPct: 45,
+      tone: ironPresent ? 'caution' : 'safe',
+      sources: teaTanninSources,
+      note: ironPresent ? '철분제 흡수 방해 — 2시간 간격 필요' : undefined,
+    });
+  }
+
+  if (proteinSources.length > 0) {
+    meters.push({
+      id: 'protein',
+      label: '단백질 · 크레아틴 보충제',
+      valueText: `${proteinSources.length}종 포함`,
+      compactText: `단백질·보충제 ${proteinSources.length}종`,
+      ratioPct: Math.min(100, proteinSources.length * 45),
+      tone: 'safe',
+      sources: proteinSources,
+    });
+  }
+
+  // Add active Rx class indicators when relevant or when no OTC meter explains the selected Rx
+  for (const [key, rxInfo] of rxClassMap.entries()) {
+    let tone = rxInfo.tone;
+    let note = rxInfo.note;
+    if (key === 'rx-statin' && hasAlcohol) {
+      tone = 'caution';
+      note = '음주와 병용 시 간효소 상승·근육통 주의';
+    } else if (key === 'rx-bp' && (decongestantSources.length > 0 || nsaidSources.length > 0)) {
+      tone = 'danger';
+      note = '코막힘 성분·소염진통제와 병용 시 혈압 상승 주의';
+    } else if (key === 'rx-thyroid' && (mineralSources.length > 0 || caffeineMg > 0)) {
+      tone = 'caution';
+      note = '커피·미네랄과 동시 복용 시 흡수율 저하';
+    } else if (key === 'rx-abx' && (probioticSources.length > 0 || mineralSources.length > 0)) {
+      tone = 'caution';
+      note = '유산균·미네랄과 2~4시간 간격 유지 필요';
+    }
+    meters.push({
+      id: key,
+      label: rxInfo.label,
+      valueText: `${rxInfo.sources.length}종 처방`,
+      compactText: rxInfo.sources[0] || rxInfo.label,
+      ratioPct: tone === 'danger' ? 85 : tone === 'caution' ? 60 : 35,
+      tone,
+      sources: rxInfo.sources,
+      note,
+    });
+  }
+
+  // Sort by severity (danger -> caution -> safe)
+  const toneOrder = { danger: 3, caution: 2, safe: 1 };
+  meters.sort((a, b) => toneOrder[b.tone] - toneOrder[a.tone]);
 
   return {
     acetaminophenMg,
-    acetaminophenLimitMg: hasAlcohol ? 2000 : 4000,
+    acetaminophenLimitMg,
     caffeineMg,
-    caffeineLimitMg: 400,
+    caffeineLimitMg,
     nsaidCount,
     bleedingRiskCount,
     hasAlcohol,
+    meters,
   };
 }
 
@@ -379,9 +735,10 @@ export function buildPharmacistShareText(
     `■ 함께 챙기는 약·영양제·음료 (${genList.length})`,
     ...(genList.length ? genList.map((s) => `  - ${s}`) : ['  - 없음']),
     '',
-    `■ 주요 성분 1회 기준 누적`,
-    `  - 아세트아미노펜: ${dose.acetaminophenMg}mg (권장 일일 한도 ${dose.acetaminophenLimitMg}mg)`,
-    `  - 카페인: ${dose.caffeineMg}mg (성인 일일 권고 ${dose.caffeineLimitMg}mg)`,
+    `■ 선택 약품 주요 성분 합산`,
+    ...(dose.meters.length
+      ? dose.meters.map((m) => `  - ${m.label}: ${m.valueText} (${m.sources.join(', ')})`)
+      : ['  - 누적 주의 성분 없음']),
     '',
     `■ 확인된 충돌·간격 주의 (${conflicts.length}건)`,
     ...(conflicts.length
