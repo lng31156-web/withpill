@@ -44,6 +44,8 @@ export default async function HomePage({ searchParams }: HomePageProps) {
     dataSource: bundle.dataSource,
     generatedAt: bundle.generatedAt,
     overallAudit: bundle.overallAudit,
+    crossCountryDiscovery: bundle.crossCountryDiscovery,
+    coMentionMinefield: bundle.coMentionMinefield,
     categories: compactCategories,
     categoryOrder: bundle.categoryOrder,
     allItems: bundle.allItems,

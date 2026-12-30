@@ -636,6 +636,17 @@ async function fetchFullLiveBundle(apiKey: string): Promise<WithPillDataBundle> 
     'live_api'
   );
 
+  // Preserve 3-country citation/warning discovery & 4-week co-mention graph from seed/memory
+  const prev = memoryBundle ?? (() => {
+    try {
+      return loadSeedBundleFromDisk();
+    } catch {
+      return null;
+    }
+  })();
+  if (prev?.crossCountryDiscovery) bundle.crossCountryDiscovery = prev.crossCountryDiscovery;
+  if (prev?.coMentionMinefield) bundle.coMentionMinefield = prev.coMentionMinefield;
+
   memoryBundle = bundle;
   try {
     writeFileSync(LIVE_CACHE_PATH, JSON.stringify(bundle), 'utf-8');

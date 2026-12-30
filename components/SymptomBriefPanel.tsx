@@ -6,6 +6,7 @@ import {
   AlertOctagon,
   ArrowUpRight,
   Camera,
+  CheckCircle2,
   Clock,
   Copy,
   Download,
@@ -20,12 +21,14 @@ import { PRESCRIPTION_MEDS } from '@/lib/dur-rules';
 import { SYMPTOM_EXAMPLES, type SymptomBriefResult } from '@/lib/symptom-advisor';
 import { buildSymptomShareText, renderSymptomBriefPng } from '@/lib/card-export';
 import { genRankCategoryUrl, genRankQuestionUrl } from '@/lib/withpill-types';
+import ApiStateBanner from './ApiStateBanner';
 
 interface SymptomBriefPanelProps {
   activeMedIds: string[];
   weekStart: string;
   onApplyToClock: (medIds: string[], itemIds: string[], label: string) => void;
   onOpenPrescriptionScan?: () => void;
+  onSelectNoPrescription?: () => void;
   onToast: (msg: string) => void;
 }
 
@@ -45,6 +48,7 @@ export default function SymptomBriefPanel({
   weekStart,
   onApplyToClock,
   onOpenPrescriptionScan,
+  onSelectNoPrescription,
   onToast,
 }: SymptomBriefPanelProps) {
   const [symptomInput, setSymptomInput] = useState('');
@@ -67,7 +71,7 @@ export default function SymptomBriefPanel({
     setLoading(true);
     setSlowNotice(false);
     setErrorMsg(null);
-    const slowTimer = window.setTimeout(() => setSlowNotice(true), 1600);
+    const slowTimer = window.setTimeout(() => setSlowNotice(true), 1500);
 
     try {
       const res = await fetch('/api/withpill/symptom', {
@@ -80,12 +84,12 @@ export default function SymptomBriefPanel({
       });
       const json = await res.json();
       if (!res.ok) {
-        setErrorMsg(json.error || '증상 판독에 실패했습니다.');
+        setErrorMsg(json.error || `증상 판독 오류 (HTTP ${res.status})`);
         return;
       }
       setBrief(json as SymptomBriefResult);
     } catch {
-      setErrorMsg('네트워크 오류입니다. 다시 시도해 주세요.');
+      setErrorMsg('네트워크 오류로 증상 판독에 실패했습니다. 다시 시도해 주세요.');
     } finally {
       window.clearTimeout(slowTimer);
       setLoading(false);
@@ -127,20 +131,24 @@ export default function SymptomBriefPanel({
     }
   }
 
+  const totalCandidates = brief
+    ? brief.rejectList.length + brief.cautionList.length + brief.safeList.length
+    : 0;
+
   return (
     <section
       id="symptom-brief"
-      className="mt-5 scroll-mt-20 paper-sheet rounded-xl p-4"
+      className="mt-4 scroll-mt-20 paper-sheet rounded-xl p-4 sm:p-5"
       aria-labelledby="symptom-brief-heading"
     >
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex items-center gap-2 min-w-0">
           <Stethoscope className="h-4 w-4 shrink-0 text-[var(--pharmacy)]" strokeWidth={1.9} />
-          <h2 id="symptom-brief-heading" className="text-[15px] font-bold text-[var(--ink)]">
+          <h2 id="symptom-brief-heading" className="text-[15.5px] font-bold text-[var(--ink)]">
             증상으로 약국 상담표 만들기
           </h2>
         </div>
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-1.5">
           {onOpenPrescriptionScan && (
             <button
               type="button"
@@ -151,47 +159,71 @@ export default function SymptomBriefPanel({
               처방전 사진 적용
             </button>
           )}
-          <span className="hidden sm:inline font-mono-num text-[11px] text-[var(--ink-subtle)]">
-            GenRank {weekStart} × 식약처 DUR
-          </span>
+          {onSelectNoPrescription && (
+            <button
+              type="button"
+              onClick={onSelectNoPrescription}
+              className={`inline-flex items-center gap-1 rounded-md border px-2.5 py-1 text-[11.5px] font-semibold cursor-pointer ${
+                activeMedNames.length === 0
+                  ? 'border-[var(--ink)] bg-[var(--ink)] text-white'
+                  : 'border-[var(--hairline-strong)] bg-[var(--paper)] text-[var(--ink-muted)] hover:text-[var(--ink)]'
+              }`}
+            >
+              <CheckCircle2 className="h-3.5 w-3.5" />
+              처방약 없음
+            </button>
+          )}
+          <a
+            href={genRankCategoryUrl('products-health-otc')}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="hidden sm:inline-flex items-center gap-0.5 font-mono-num text-[11px] text-[var(--ink-subtle)] hover:text-[var(--ink)] hover:underline"
+          >
+            GenRank {weekStart}
+            <ExternalLink className="h-2.5 w-2.5" />
+          </a>
         </div>
       </div>
 
-      {activeMedNames.length > 0 && (
-        <div className="mt-2 flex flex-wrap items-center gap-1.5 text-[11.5px] text-[var(--ink-muted)]">
-          <span className="font-semibold text-[var(--ink)]">반영 중인 처방약:</span>
-          {activeMedNames.map((name) => (
+      <div className="mt-2 flex flex-wrap items-center gap-1.5 text-[11.5px] text-[var(--ink-muted)]">
+        <span className="font-semibold text-[var(--ink)]">반영 중인 처방약:</span>
+        {activeMedNames.length > 0 ? (
+          activeMedNames.map((name) => (
             <span
               key={name}
               className="rounded border border-[var(--hairline-strong)] bg-white px-2 py-0.5 font-medium text-[var(--ink)]"
             >
               {name}
             </span>
-          ))}
-        </div>
-      )}
+          ))
+        ) : (
+          <span className="rounded border border-[#b9dbc9] bg-[var(--pharmacy-soft)] px-2 py-0.5 font-semibold text-[var(--pharmacy)]">
+            없음 (상비약·음주·성분 중복만 점검)
+          </span>
+        )}
+      </div>
 
-      <form onSubmit={handleSubmit} className="mt-2.5 flex flex-col gap-2 sm:flex-row">
+      <form onSubmit={handleSubmit} className="mt-3 flex flex-col gap-2 sm:flex-row">
         <input
           type="text"
           value={symptomInput}
           onChange={(e) => setSymptomInput(e.target.value)}
-          placeholder="예: 혈압약 먹는데 코가 막히고 두통이 심해요"
+          placeholder="예: 혈압약 먹는데 코가 막히고 두통이 심해요 / 어제 술 마셨는데 머리가 아파요"
           maxLength={400}
-          className="min-w-0 flex-1 rounded-lg border border-[var(--hairline-strong)] bg-[var(--paper)] px-3.5 py-2 text-[13.5px] text-[var(--ink)] placeholder:text-[var(--ink-subtle)] focus:border-[var(--ink)] focus:bg-white focus:outline-none"
+          className="min-w-0 flex-1 rounded-lg border border-[var(--hairline-strong)] bg-[var(--paper)] px-3.5 py-2.5 text-[13.5px] text-[var(--ink)] placeholder:text-[var(--ink-subtle)] focus:border-[var(--ink)] focus:bg-white focus:outline-none"
           aria-label="증상 및 복용 중인 약 입력"
         />
         <button
           type="submit"
           disabled={loading}
-          className="inline-flex shrink-0 items-center justify-center gap-1.5 rounded-lg bg-[var(--ink)] px-4 py-2 text-[13px] font-semibold text-white hover:bg-black disabled:opacity-50 cursor-pointer"
+          className="inline-flex shrink-0 items-center justify-center gap-1.5 rounded-lg bg-[var(--ink)] px-4 py-2.5 text-[13px] font-semibold text-white hover:bg-black disabled:opacity-50 cursor-pointer"
         >
           {loading ? <Loader2 className="h-4 w-4 animate-spin" /> : <Send className="h-3.5 w-3.5" />}
           {loading ? '판독 중' : '상담표 만들기'}
         </button>
       </form>
 
-      <div className="mt-2 flex items-center gap-1.5 overflow-x-auto pb-0.5 no-scrollbar">
+      <div className="mt-2.5 flex items-center gap-1.5 overflow-x-auto pb-0.5 no-scrollbar">
         {SYMPTOM_EXAMPLES.map((ex) => (
           <button
             key={ex.id}
@@ -206,20 +238,25 @@ export default function SymptomBriefPanel({
       </div>
 
       {slowNotice && loading && (
-        <p className="mt-2.5 text-[12px] text-[var(--ink-muted)]">
-          GenRank 증상 답변과 DUR 규칙을 대조하는 중…
-        </p>
+        <div className="mt-3">
+          <ApiStateBanner
+            kind="slow"
+            compact
+            title="증상 판독 응답이 평소보다 느립니다."
+            detail="GenRank 실측 질문 답변과 식약처 DUR 규칙을 대조하는 중입니다…"
+          />
+        </div>
       )}
+
       {errorMsg && (
-        <div className="mt-2.5 flex items-center justify-between gap-2 rounded-lg border border-[#e4b6ae] bg-[var(--vermilion-soft)] px-3 py-2 text-[12px] text-[var(--vermilion)]">
-          <span>{errorMsg}</span>
-          <button
-            type="button"
-            onClick={() => void runSymptomAnalysis(symptomInput)}
-            className="rounded bg-white px-2 py-0.5 text-[11px] font-semibold text-[var(--ink)] cursor-pointer"
-          >
-            재시도
-          </button>
+        <div className="mt-3">
+          <ApiStateBanner
+            kind="error"
+            compact
+            title={errorMsg}
+            actionLabel="재시도"
+            onAction={() => void runSymptomAnalysis(symptomInput)}
+          />
         </div>
       )}
 
@@ -233,6 +270,16 @@ export default function SymptomBriefPanel({
               <AlertOctagon className="h-4 w-4 shrink-0 mt-0.5" />
               <span>{brief.redFlags[0]}</span>
             </div>
+          )}
+
+          {brief.redFlags.length === 0 && totalCandidates === 0 && (
+            <ApiStateBanner
+              kind="empty"
+              title="입력하신 증상과 직접 일치하는 상비약 후보를 찾지 못했습니다."
+              detail="두통·코막힘·기침·근육통·소화불량·숙취·피로처럼 증상 키워드를 넣어 다시 입력하거나 예시 버튼을 눌러 보세요."
+              actionLabel="예시로 확인"
+              onAction={() => handleExampleClick(SYMPTOM_EXAMPLES[0])}
+            />
           )}
 
           {/* Compact tags + matched GenRank question links */}
@@ -270,8 +317,7 @@ export default function SymptomBriefPanel({
             ))}
           </div>
 
-          {/* 2-Column Scannable Result: Reject vs Safe */}
-          {brief.redFlags.length === 0 && (
+          {brief.redFlags.length === 0 && totalCandidates > 0 && (
             <div className="grid gap-3 md:grid-cols-2">
               <div className="min-w-0 rounded-lg border border-[#e4b6ae] bg-[var(--vermilion-soft)]/50 p-3.5">
                 <div className="flex items-center gap-1.5 text-[13px] font-bold text-[var(--vermilion)]">
@@ -304,15 +350,27 @@ export default function SymptomBriefPanel({
                                 #{c.item.rank}
                               </span>
                             </div>
-                            {top && (
-                              <Link
-                                href={`/pair/${encodeURIComponent(top.ruleSlug)}`}
-                                className="shrink-0 text-[11px] font-semibold text-[var(--ink-muted)] hover:text-[var(--ink)] inline-flex items-center"
+                            <div className="flex shrink-0 items-center gap-2 text-[11px]">
+                              {top && (
+                                <Link
+                                  href={`/pair/${encodeURIComponent(top.ruleSlug)}`}
+                                  className="font-semibold text-[var(--ink-muted)] hover:text-[var(--ink)] inline-flex items-center"
+                                >
+                                  근거
+                                  <ArrowUpRight className="h-3 w-3" />
+                                </Link>
+                              )}
+                              <a
+                                href={genRankCategoryUrl(c.item.categoryKey)}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                className="inline-flex items-center gap-0.5 font-semibold text-[var(--pharmacy)] hover:underline"
+                                title="GenRank.com 카테고리 원문"
                               >
-                                근거
-                                <ArrowUpRight className="h-3 w-3" />
-                              </Link>
-                            )}
+                                원문
+                                <ExternalLink className="h-2.5 w-2.5" />
+                              </a>
+                            </div>
                           </div>
                           {top && (
                             <p className="mt-1 text-[11.5px] text-[var(--ink-muted)] leading-snug">
@@ -362,10 +420,11 @@ export default function SymptomBriefPanel({
                           href={genRankCategoryUrl(s.item.categoryKey)}
                           target="_blank"
                           rel="noopener noreferrer"
-                          className="shrink-0 text-[11px] text-[var(--ink-subtle)] hover:text-[var(--ink)]"
-                          aria-label={`${s.item.name} GenRank 원본`}
+                          className="inline-flex shrink-0 items-center gap-0.5 text-[11px] font-semibold text-[var(--pharmacy)] hover:underline"
+                          aria-label={`${s.item.name} GenRank 원문`}
                         >
-                          <ExternalLink className="h-3.5 w-3.5" />
+                          원문
+                          <ExternalLink className="h-3 w-3" />
                         </a>
                       </li>
                     ))}
@@ -382,7 +441,7 @@ export default function SymptomBriefPanel({
               &ldquo;{brief.pharmacistQuestions[0]}&rdquo;
             </p>
             <div className="flex flex-wrap items-center gap-1.5 shrink-0">
-              {brief.redFlags.length === 0 && (
+              {brief.redFlags.length === 0 && totalCandidates > 0 && (
                 <button
                   type="button"
                   onClick={() =>

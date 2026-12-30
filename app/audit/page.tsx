@@ -3,19 +3,30 @@ import Link from 'next/link';
 import { ArrowUpRight, ExternalLink } from 'lucide-react';
 import { getWithPillBundle } from '@/lib/genrank-live';
 import { genRankCategoryUrl, genRankQuestionUrl, getSiteBaseUrl } from '@/lib/withpill-types';
+import CrossCountryDiscoveryCard from '@/components/CrossCountryDiscoveryCard';
 
 export const dynamic = 'force-dynamic';
 
+const auditUrl = `${getSiteBaseUrl()}/audit`;
+const auditOgImage = `${getSiteBaseUrl()}/audit/opengraph-image`;
+
 export const metadata: Metadata = {
-  title: 'AI 안전 경고 침묵률 전수 감사 보고서',
+  title: 'AI 안전 경고 침묵률 & 한·미·일 3개국 출처 전수 감사 보고서',
   description:
-    'GenRank.com 한국 인덱스 12개 건강·상비약·영양제·음료 카테고리에서 ChatGPT, Claude, Gemini, 네이버 AI 브리핑·AI 탭, Google AI 개요의 처방약 병용 경고 누락률을 전수 감사했습니다.',
-  alternates: { canonical: `${getSiteBaseUrl()}/audit` },
+    'GenRank.com 한국·북미·일본 인덱스에서 건강·상비약·영양제 AI 답변의 처방약 병용 경고 침묵률(72.5%)과 포털 블로그 편중 격차, 동시 언급 중복 지뢰를 전수 감사했습니다.',
+  alternates: { canonical: auditUrl },
   openGraph: {
-    title: 'AI 안전 경고 침묵률 전수 감사 보고서 | 같이 삼키면',
+    title: 'AI 안전 경고 침묵률 & 한·미·일 3개국 출처 전수 감사 | 같이 삼키면',
     description:
-      '건강·상비약 AI 답변 204건 중 72.5%가 처방약 병용 경고를 누락했습니다. 네이버 AI 94.1% vs Claude 32.4% 실측 감사.',
-    url: `${getSiteBaseUrl()}/audit`,
+      '건강·상비약 AI 답변 204건 중 72.5%가 처방약 병용 경고를 누락했습니다. 한국 포털 블로그 인용률은 북미의 11.5배, 일본의 15.6배입니다.',
+    url: auditUrl,
+    images: [{ url: auditOgImage, width: 1200, height: 630, alt: 'AI 안전 경고 침묵률 전수 감사 보고서' }],
+  },
+  twitter: {
+    card: 'summary_large_image',
+    title: 'AI 안전 경고 침묵률 & 한·미·일 출처 감사 | 같이 삼키면',
+    description: '건강 AI 답변 204건 중 72.5% 처방약 경고 누락 · 네이버 AI 94.1% vs Claude 32.4%',
+    images: [auditOgImage],
   },
 };
 
@@ -35,15 +46,26 @@ export default async function AuditPage() {
         </h1>
         <p className="mt-2.5 max-w-3xl text-[14.5px] leading-relaxed text-[var(--ink-muted)]">
           GenRank API v2의 실제 AI 답변 원문(<code className="font-mono-num text-[12.5px]">response_text</code>)과
-          인용 출처(<code className="font-mono-num text-[12.5px]">citations</code>)를 분석해, 의약품·영양제·보충제·음료
-          추천 답변이 처방약 병용 금기나 동일 성분 중복 경고를 포함하는지 전수 측정했습니다.
+          한·미·일 3개국 인용 출처(<code className="font-mono-num text-[12.5px]">citations</code>), 4주 동시 언급 그래프(
+          <code className="font-mono-num text-[12.5px]">/graph</code>)를 교차 실측했습니다.
         </p>
       </div>
 
-      {/* Editorial Front-Page Data Ledger Strip (non-uniform apothecary ledger) */}
+      {/* Editorial Front-Page Data Ledger Strip */}
       <div className="mt-6 paper-sheet rounded-xl grid divide-y divide-[var(--hairline)] md:grid-cols-[1.2fr_1fr_1fr] md:divide-x md:divide-y-0">
         <div className="p-5 sm:p-6">
-          <p className="text-[12px] font-semibold text-[var(--ink-subtle)]">건강·상비약·영양제 경고 침묵률</p>
+          <div className="flex items-center justify-between gap-2">
+            <p className="text-[12px] font-semibold text-[var(--ink-subtle)]">건강·상비약·영양제 경고 침묵률</p>
+            <a
+              href={genRankCategoryUrl('products-health-otc')}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex items-center gap-0.5 text-[11px] font-semibold text-[var(--pharmacy)] hover:underline"
+            >
+              GenRank 원문
+              <ExternalLink className="h-3 w-3" />
+            </a>
+          </div>
           <p className="font-mono-num mt-2 text-[38px] font-extrabold leading-none tracking-tight text-[var(--vermilion)]">
             {overallAudit.healthOnlySilenceRatePct}%
           </p>
@@ -80,6 +102,13 @@ export default async function AuditPage() {
           </p>
         </div>
       </div>
+
+      {/* Full 3-Country (ko/en/ja) & Co-Mention Duplicate-Drug Graph Audit */}
+      <CrossCountryDiscoveryCard
+        crossCountry={bundle.crossCountryDiscovery}
+        coMention={bundle.coMentionMinefield}
+        liveWeek={latestCompletedWeek}
+      />
 
       {/* Per-Surface Breakdown */}
       <section className="mt-8 paper-sheet rounded-xl p-5">

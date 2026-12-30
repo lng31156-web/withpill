@@ -17,6 +17,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const rule = INTERACTION_RULES.find((r) => r.slug === decodeURIComponent(slug));
   if (!rule) return { title: '병용 금기 안내를 찾을 수 없습니다' };
   const url = `${getSiteBaseUrl()}/pair/${encodeURIComponent(rule.slug)}`;
+  const ogImage = `${url}/opengraph-image`;
   return {
     title: `${rule.title} — 같이 삼켜도 될까?`,
     description: rule.seoSummary,
@@ -25,6 +26,13 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
       title: `${rule.title} | 같이 삼키면`,
       description: rule.seoSummary,
       url,
+      images: [{ url: ogImage, width: 1200, height: 630, alt: rule.title }],
+    },
+    twitter: {
+      card: 'summary_large_image',
+      title: `${rule.title} | 같이 삼키면`,
+      description: rule.seoSummary,
+      images: [ogImage],
     },
   };
 }

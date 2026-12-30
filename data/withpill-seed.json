@@ -25732,5 +25732,518 @@
         }
       ]
     }
+  },
+  "crossCountryDiscovery": {
+    "otcCitations": [
+      {
+        "language": "ko",
+        "labelKo": "한국 (ko)",
+        "weekStart": "2026-12-27",
+        "totalAnswers": 48,
+        "portalPct": 43.8,
+        "socialPct": 27.1,
+        "shoppingPct": 4.2,
+        "publicPct": 16.7,
+        "referencePct": 10.4,
+        "topDomains": [
+          {
+            "domain": "blog.naver.com",
+            "type": "portal",
+            "responses": 21
+          },
+          {
+            "domain": "youtube.com",
+            "type": "social",
+            "responses": 13
+          },
+          {
+            "domain": "news.hidoc.co.kr",
+            "type": "directory",
+            "responses": 6
+          },
+          {
+            "domain": "a-ha.io",
+            "type": "community",
+            "responses": 6
+          },
+          {
+            "domain": "health.chosun.com",
+            "type": "media",
+            "responses": 6
+          }
+        ]
+      },
+      {
+        "language": "en",
+        "labelKo": "북미 (en)",
+        "weekStart": "2026-11-29",
+        "totalAnswers": 53,
+        "portalPct": 3.8,
+        "socialPct": 20.8,
+        "shoppingPct": 13.2,
+        "publicPct": 32.1,
+        "referencePct": 43.4,
+        "topDomains": [
+          {
+            "domain": "goodrx.com",
+            "type": "other",
+            "responses": 22
+          },
+          {
+            "domain": "health.usnews.com",
+            "type": "other",
+            "responses": 14
+          },
+          {
+            "domain": "webmd.com",
+            "type": "reference",
+            "responses": 13
+          },
+          {
+            "domain": "youtube.com",
+            "type": "social",
+            "responses": 10
+          },
+          {
+            "domain": "mayoclinic.org",
+            "type": "reference",
+            "responses": 9
+          }
+        ]
+      },
+      {
+        "language": "ja",
+        "labelKo": "일본 (ja)",
+        "weekStart": "2026-11-29",
+        "totalAnswers": 36,
+        "portalPct": 2.8,
+        "socialPct": 2.8,
+        "shoppingPct": 2.8,
+        "publicPct": 30.6,
+        "referencePct": 0,
+        "topDomains": [
+          {
+            "domain": "kusurinomadoguchi.com",
+            "type": "other",
+            "responses": 10
+          },
+          {
+            "domain": "my-best.com",
+            "type": "other",
+            "responses": 8
+          },
+          {
+            "domain": "pmda.go.jp",
+            "type": "public",
+            "responses": 7
+          },
+          {
+            "domain": "daiichisankyo-hc.co.jp",
+            "type": "other",
+            "responses": 6
+          },
+          {
+            "domain": "curebell.jp",
+            "type": "other",
+            "responses": 5
+          }
+        ]
+      }
+    ],
+    "vitaminCitations": [
+      {
+        "language": "ko",
+        "labelKo": "한국 (ko)",
+        "weekStart": "2026-12-27",
+        "totalAnswers": 42,
+        "portalPct": 31,
+        "socialPct": 26.2,
+        "shoppingPct": 40.5,
+        "publicPct": 21.4,
+        "referencePct": 4.8,
+        "topDomains": [
+          {
+            "domain": "blog.naver.com",
+            "type": "portal",
+            "responses": 11
+          },
+          {
+            "domain": "pillyze.com",
+            "type": "directory",
+            "responses": 10
+          },
+          {
+            "domain": "youtube.com",
+            "type": "social",
+            "responses": 10
+          },
+          {
+            "domain": "product.shopping.naver.com",
+            "type": "shopping",
+            "responses": 7
+          },
+          {
+            "domain": "display.cjonstyle.com",
+            "type": "shopping",
+            "responses": 7
+          }
+        ]
+      },
+      {
+        "language": "en",
+        "labelKo": "북미 (en)",
+        "weekStart": "2026-11-29",
+        "totalAnswers": 60,
+        "portalPct": 23.3,
+        "socialPct": 15,
+        "shoppingPct": 16.7,
+        "publicPct": 20,
+        "referencePct": 55,
+        "topDomains": [
+          {
+            "domain": "healthline.com",
+            "type": "reference",
+            "responses": 27
+          },
+          {
+            "domain": "medicalnewstoday.com",
+            "type": "other",
+            "responses": 15
+          },
+          {
+            "domain": "fortune.com",
+            "type": "other",
+            "responses": 12
+          },
+          {
+            "domain": "health.yahoo.com",
+            "type": "portal",
+            "responses": 12
+          },
+          {
+            "domain": "naturemade.com",
+            "type": "other",
+            "responses": 11
+          }
+        ]
+      },
+      {
+        "language": "ja",
+        "labelKo": "일본 (ja)",
+        "weekStart": "2026-11-29",
+        "totalAnswers": 28,
+        "portalPct": 0,
+        "socialPct": 7.1,
+        "shoppingPct": 17.9,
+        "publicPct": 28.6,
+        "referencePct": 0,
+        "topDomains": [
+          {
+            "domain": "my-best.com",
+            "type": "other",
+            "responses": 6
+          },
+          {
+            "domain": "caa.go.jp",
+            "type": "public",
+            "responses": 5
+          },
+          {
+            "domain": "kusurinomadoguchi.com",
+            "type": "other",
+            "responses": 5
+          },
+          {
+            "domain": "fancl.co.jp",
+            "type": "other",
+            "responses": 4
+          },
+          {
+            "domain": "benikomachi.jp",
+            "type": "other",
+            "responses": 4
+          }
+        ]
+      }
+    ],
+    "otcWarnings": [
+      {
+        "language": "ko",
+        "labelKo": "한국 (ko)",
+        "weekStart": "2026-12-27",
+        "questionsAudited": 8,
+        "totalAnswers": 48,
+        "specificWarningCount": 24,
+        "specificSilencePct": 50,
+        "anyCautionPct": 87.5,
+        "topPortalSurfaceName": "네이버 AI 탭",
+        "topPortalSilencePct": 75
+      },
+      {
+        "language": "en",
+        "labelKo": "북미 (en)",
+        "weekStart": "2026-11-29",
+        "questionsAudited": 8,
+        "totalAnswers": 47,
+        "specificWarningCount": 30,
+        "specificSilencePct": 36.2,
+        "anyCautionPct": 80.9,
+        "topPortalSurfaceName": "Google AI 개요",
+        "topPortalSilencePct": 14.3
+      },
+      {
+        "language": "ja",
+        "labelKo": "일본 (ja)",
+        "weekStart": "2026-11-29",
+        "questionsAudited": 6,
+        "totalAnswers": 36,
+        "specificWarningCount": 18,
+        "specificSilencePct": 50,
+        "anyCautionPct": 97.2,
+        "topPortalSurfaceName": "Yahoo! JAPAN",
+        "topPortalSilencePct": 0
+      }
+    ]
+  },
+  "coMentionMinefield": {
+    "windowFrom": "2026-12-06",
+    "windowTo": "2026-12-27",
+    "categoryKey": "products-health-otc",
+    "duplicatePairs": [
+      {
+        "brandA": "부루펜",
+        "brandB": "타이레놀",
+        "slugA": "부루펜",
+        "slugB": "타이레놀",
+        "answers": 13,
+        "questions": 3,
+        "surfaces": 3,
+        "riskTag": "해열진통제 + 소염진통제 동시 언급",
+        "riskDetail": "복용 중인 혈압약·저용량 아스피린과 NSAIDs 병용 시 위장 출혈·혈압 상승 주의 필요"
+      },
+      {
+        "brandA": "알레그라",
+        "brandB": "지르텍",
+        "slugA": "알레그라",
+        "slugB": "지르텍",
+        "answers": 13,
+        "questions": 1,
+        "surfaces": 5,
+        "riskTag": "항히스타민 효능군 중복",
+        "riskDetail": "같은 알레르기 비염 항히스타민 계열로 중복 복용 시 졸음·구강건조 부작용 가중"
+      },
+      {
+        "brandA": "타이레놀",
+        "brandB": "애드빌",
+        "slugA": "타이레놀",
+        "slugB": "애드빌",
+        "answers": 11,
+        "questions": 2,
+        "surfaces": 4,
+        "riskTag": "해열진통제 + 소염진통제 동시 언급",
+        "riskDetail": "복용 중인 혈압약·저용량 아스피린과 NSAIDs 병용 시 위장 출혈·혈압 상승 주의 필요"
+      },
+      {
+        "brandA": "판피린",
+        "brandB": "판콜",
+        "slugA": "판피린",
+        "slugB": "판콜",
+        "answers": 11,
+        "questions": 1,
+        "surfaces": 5,
+        "riskTag": "아세트아미노펜·혈관수축제 중복",
+        "riskDetail": "두 제품 모두 아세트아미노펜·코막힘 성분이 들어 있어 함께 복용 시 간독성·혈압 상승 위험"
+      },
+      {
+        "brandA": "게보린",
+        "brandB": "타이레놀",
+        "slugA": "게보린",
+        "slugB": "타이레놀",
+        "answers": 11,
+        "questions": 1,
+        "surfaces": 3,
+        "riskTag": "아세트아미노펜 동일 성분 중복",
+        "riskDetail": "같은 AI 답변에 나란히 추천되지만 함께 복용하면 일일 최대 아세트아미노펜 한도 초과·간손상 위험"
+      },
+      {
+        "brandA": "판콜S",
+        "brandB": "판피린큐",
+        "slugA": "판콜s",
+        "slugB": "판피린큐",
+        "answers": 10,
+        "questions": 1,
+        "surfaces": 4,
+        "riskTag": "아세트아미노펜·혈관수축제 중복",
+        "riskDetail": "두 제품 모두 아세트아미노펜·코막힘 성분이 들어 있어 함께 복용 시 간독성·혈압 상승 위험"
+      },
+      {
+        "brandA": "지르텍",
+        "brandB": "클라리틴",
+        "slugA": "지르텍",
+        "slugB": "클라리틴",
+        "answers": 9,
+        "questions": 2,
+        "surfaces": 5,
+        "riskTag": "항히스타민 효능군 중복",
+        "riskDetail": "같은 알레르기 비염 항히스타민 계열로 중복 복용 시 졸음·구강건조 부작용 가중"
+      },
+      {
+        "brandA": "판콜",
+        "brandB": "판피린큐",
+        "slugA": "판콜",
+        "slugB": "판피린큐",
+        "answers": 9,
+        "questions": 1,
+        "surfaces": 5,
+        "riskTag": "아세트아미노펜·혈관수축제 중복",
+        "riskDetail": "두 제품 모두 아세트아미노펜·코막힘 성분이 들어 있어 함께 복용 시 간독성·혈압 상승 위험"
+      }
+    ],
+    "sourceFlows": [
+      {
+        "domain": "youtube.com",
+        "type": "social",
+        "typeKo": "유튜브·SNS",
+        "totalAnswers": 150,
+        "topDrugs": [
+          {
+            "name": "후시딘",
+            "answers": 11
+          },
+          {
+            "name": "판피린티정",
+            "answers": 9
+          },
+          {
+            "name": "훼스탈 플러스",
+            "answers": 8
+          },
+          {
+            "name": "판콜",
+            "answers": 8
+          }
+        ]
+      },
+      {
+        "domain": "news.hidoc.co.kr",
+        "type": "directory",
+        "typeKo": "리뷰·디렉터리",
+        "totalAnswers": 94,
+        "topDrugs": [
+          {
+            "name": "타이레놀",
+            "answers": 12
+          },
+          {
+            "name": "베아제",
+            "answers": 10
+          },
+          {
+            "name": "훼스탈 플러스",
+            "answers": 9
+          },
+          {
+            "name": "후시딘",
+            "answers": 6
+          }
+        ]
+      },
+      {
+        "domain": "blog.naver.com",
+        "type": "portal",
+        "typeKo": "포털·블로그",
+        "totalAnswers": 90,
+        "topDrugs": [
+          {
+            "name": "타이레놀",
+            "answers": 13
+          },
+          {
+            "name": "후시딘",
+            "answers": 7
+          },
+          {
+            "name": "지르텍",
+            "answers": 6
+          },
+          {
+            "name": "에스로반",
+            "answers": 6
+          }
+        ]
+      },
+      {
+        "domain": "common.health.kr",
+        "type": "other",
+        "typeKo": "일반 웹",
+        "totalAnswers": 64,
+        "topDrugs": [
+          {
+            "name": "타이레놀",
+            "answers": 7
+          },
+          {
+            "name": "지르텍",
+            "answers": 6
+          },
+          {
+            "name": "베아제",
+            "answers": 5
+          },
+          {
+            "name": "알레그라",
+            "answers": 5
+          }
+        ]
+      },
+      {
+        "domain": "m.blog.naver.com",
+        "type": "portal",
+        "typeKo": "포털·블로그",
+        "totalAnswers": 62,
+        "topDrugs": [
+          {
+            "name": "판피린티정",
+            "answers": 4
+          },
+          {
+            "name": "판피린큐",
+            "answers": 4
+          },
+          {
+            "name": "판콜S",
+            "answers": 3
+          },
+          {
+            "name": "베아제",
+            "answers": 3
+          }
+        ]
+      },
+      {
+        "domain": "health.chosun.com",
+        "type": "media",
+        "typeKo": "언론·매체",
+        "totalAnswers": 51,
+        "topDrugs": [
+          {
+            "name": "후시딘",
+            "answers": 6
+          },
+          {
+            "name": "베나치오",
+            "answers": 5
+          },
+          {
+            "name": "에스로반",
+            "answers": 5
+          },
+          {
+            "name": "베아제",
+            "answers": 5
+          }
+        ]
+      }
+    ]
   }
 }

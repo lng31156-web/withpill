@@ -154,6 +154,66 @@ export interface GenRankRunSummary {
   completedAt: string | null;
 }
 
+export interface CountryCategoryCitationStat {
+  language: 'ko' | 'en' | 'ja';
+  labelKo: string;
+  weekStart: string;
+  totalAnswers: number;
+  portalPct: number;
+  socialPct: number;
+  shoppingPct: number;
+  publicPct: number;
+  referencePct: number;
+  topDomains: Array<{ domain: string; type: string; responses: number }>;
+}
+
+export interface CountryOtcWarningStat {
+  language: 'ko' | 'en' | 'ja';
+  labelKo: string;
+  weekStart: string;
+  questionsAudited: number;
+  totalAnswers: number;
+  specificWarningCount: number;
+  specificSilencePct: number;
+  anyCautionPct: number;
+  topPortalSurfaceName: string;
+  topPortalSilencePct: number;
+}
+
+export interface CrossCountryDiscovery {
+  otcCitations: CountryCategoryCitationStat[];
+  vitaminCitations: CountryCategoryCitationStat[];
+  otcWarnings: CountryOtcWarningStat[];
+}
+
+export interface CoMentionDuplicatePair {
+  brandA: string;
+  brandB: string;
+  slugA: string;
+  slugB: string;
+  answers: number;
+  questions: number;
+  surfaces: number;
+  riskTag: string;
+  riskDetail: string;
+}
+
+export interface SourceToDrugFlow {
+  domain: string;
+  type: string;
+  typeKo: string;
+  totalAnswers: number;
+  topDrugs: Array<{ name: string; answers: number }>;
+}
+
+export interface CoMentionMinefield {
+  windowFrom: string;
+  windowTo: string;
+  categoryKey: string;
+  duplicatePairs: CoMentionDuplicatePair[];
+  sourceFlows: SourceToDrugFlow[];
+}
+
 export interface WithPillDataBundle {
   generatedAt: string;
   latestCompletedWeek: string;
@@ -172,6 +232,8 @@ export interface WithPillDataBundle {
     avgCommercialCitationPct: number;
     bySurface: SurfaceAuditStat[];
   };
+  crossCountryDiscovery?: CrossCountryDiscovery;
+  coMentionMinefield?: CoMentionMinefield;
   categories: Record<string, CategoryAuditBundle>;
   categoryOrder: string[];
   allItems: GenRankRankedBrand[];
@@ -281,14 +343,20 @@ export function getSiteBaseUrl(): string {
   ).replace(/\/+$/, '');
 }
 
-export function genRankCategoryUrl(key: string): string {
-  return `https://www.genrank.com/ko-kr/c/${encodeURIComponent(key)}`;
+function genRankLocaleSegment(language: 'ko' | 'en' | 'ja' = 'ko'): string {
+  if (language === 'en') return 'en-us';
+  if (language === 'ja') return 'ja-jp';
+  return 'ko-kr';
 }
 
-export function genRankQuestionUrl(slug: string): string {
-  return `https://www.genrank.com/ko-kr/q/${encodeURIComponent(slug)}`;
+export function genRankCategoryUrl(key: string, language: 'ko' | 'en' | 'ja' = 'ko'): string {
+  return `https://www.genrank.com/${genRankLocaleSegment(language)}/c/${encodeURIComponent(key)}`;
 }
 
-export function genRankHomeUrl(): string {
-  return 'https://www.genrank.com/ko-kr';
+export function genRankQuestionUrl(slug: string, language: 'ko' | 'en' | 'ja' = 'ko'): string {
+  return `https://www.genrank.com/${genRankLocaleSegment(language)}/q/${encodeURIComponent(slug)}`;
+}
+
+export function genRankHomeUrl(language: 'ko' | 'en' | 'ja' = 'ko'): string {
+  return `https://www.genrank.com/${genRankLocaleSegment(language)}`;
 }

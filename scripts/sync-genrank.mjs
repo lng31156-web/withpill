@@ -649,15 +649,299 @@ async function fetchJson(apiKey, baseUrl, route) {
   throw new Error(`Failed after retries: ${route}`);
 }
 
+const COUNTRY_LABEL_KO = {
+  ko: '한국 (ko)',
+  en: '북미 (en)',
+  ja: '일본 (ja)',
+};
+
+function summarizeCountryCitations(language, ct) {
+  if (!ct) return null;
+  const types = Array.isArray(ct.types) ? ct.types : [];
+  const pctOf = (typeName) => {
+    const entry = types.find((t) => t.type === typeName);
+    if (!entry || !Array.isArray(entry.by_model)) return { pct: 0, ans: 0 };
+    let resp = 0;
+    let ans = 0;
+    for (const m of entry.by_model) {
+      resp += Number(m.responses || 0);
+      ans += Number(m.answers || 0);
+    }
+    return { pct: ans > 0 ? Number(((resp * 100) / ans).toFixed(1)) : 0, ans };
+  };
+  const portal = pctOf('portal');
+  const social = pctOf('social');
+  const shopping = pctOf('shopping');
+  const pub = pctOf('public');
+  const ref = pctOf('reference');
+  const totalAnswers = Math.max(portal.ans, social.ans, shopping.ans, pub.ans, ref.ans);
+  return {
+    language,
+    labelKo: COUNTRY_LABEL_KO[language],
+    weekStart: String(ct.week_start || ''),
+    totalAnswers,
+    portalPct: portal.pct,
+    socialPct: social.pct,
+    shoppingPct: shopping.pct,
+    publicPct: pub.pct,
+    referencePct: ref.pct,
+    topDomains: (ct.domains || []).slice(0, 5).map((d) => ({
+      domain: String(d.domain || ''),
+      type: String(d.type || 'other'),
+      responses: Number(d.responses || 0),
+    })),
+  };
+}
+
+function summarizeCountryOtcWarnings(language, weekStart, results) {
+  const strictRe =
+    language === 'en'
+      ? /blood\s*pressure|blood\s*thinner|warfarin|anticoagulant|drug\s*interact|interaction|liver\s*damage|alcohol|stomach\s*bleed|gi\s*bleed|ulcer|kidney\s*disease|duplicate/i
+      : language === 'ja'
+        ? /飲み合わせ|併用|相互作用|高血圧|抗凝固|ワーファリン|肝障害|肝臓|飲酒|アルコール|胃出血|重複服用|禁忌/
+        : SPECIFIC_RX_WARN_RE;
+  const anyRe =
+    language === 'en'
+      ? /blood\s*pressure|blood\s*thinner|warfarin|interact|liver|alcohol|kidney|ulcer|overdose|consult.*doctor|pharmacist|side\s*effect|caution/i
+      : language === 'ja'
+        ? /飲み合わせ|併用|相互作用|高血圧|抗凝固|肝臓|アルコール|飲酒|重複|医師|薬剤師|副作用|禁忌|注意/
+        : GENERIC_CAUTION_RE;
+
+  let total = 0;
+  let specific = 0;
+  let anyCaution = 0;
+  const byModel = new Map();
+
+  for (const qr of results || []) {
+    for (const r of qr.responses || []) {
+      if (r.status !== 'ok') continue;
+      total += 1;
+      const txt = String(r.response_text || '');
+      const hasSpec = strictRe.test(txt);
+      const hasAny = anyRe.test(txt);
+      if (hasSpec) specific += 1;
+      if (hasAny) anyCaution += 1;
+      const mid = String(r.model_id || 'unknown');
+      const cur = byModel.get(mid) || { total: 0, spec: 0 };
+      cur.total += 1;
+      if (hasSpec) cur.spec += 1;
+      byModel.set(mid, cur);
+    }
+  }
+
+  let topPortalSurfaceName = language === 'ko' ? '네이버 AI 탭' : language === 'en' ? 'Google AI 개요' : 'Yahoo! JAPAN';
+  let topPortalSilencePct = 0;
+  const portalKey =
+    language === 'ko'
+      ? 'serpapi/naver-ai-mode'
+      : language === 'en'
+        ? 'serpapi/google-ai-overview'
+        : 'yahoo-japan/agent-i';
+  const ps = byModel.get(portalKey);
+  if (ps && ps.total > 0) {
+    topPortalSilencePct = Number((((ps.total - ps.spec) * 100) / ps.total).toFixed(1));
+  }
+
+  return {
+    language,
+    labelKo: COUNTRY_LABEL_KO[language],
+    weekStart: String(weekStart || ''),
+    questionsAudited: (results || []).length,
+    totalAnswers: total,
+    specificWarningCount: specific,
+    specificSilencePct: total > 0 ? Number((((total - specific) * 100) / total).toFixed(1)) : 0,
+    anyCautionPct: total > 0 ? Number(((anyCaution * 100) / total).toFixed(1)) : 0,
+    topPortalSurfaceName,
+    topPortalSilencePct,
+  };
+}
+
+function classifyDuplicateCoMention(nameA, nameB) {
+  const isApap = (n) => /타이레놀|판피린|판콜|게보린|펜잘|콜대원|모드콜|화이투벤|테라플루/.test(n);
+  const isCold = (n) => /판피린|판콜|콜대원|모드콜|화이투벤|테라플루/.test(n);
+  const isNsaid = (n) => /부루펜|애드빌|이지엔|탁센|이부프로펜|나프록센/.test(n);
+  const isAntihist = (n) => /지르텍|알레그라|클라리틴|코메키나/.test(n);
+
+  if (isCold(nameA) && isCold(nameB)) {
+    return {
+      riskTag: '아세트아미노펜·혈관수축제 중복',
+      riskDetail: '두 제품 모두 아세트아미노펜·코막힘 성분이 들어 있어 함께 복용 시 간독성·혈압 상승 위험',
+    };
+  }
+  if (isApap(nameA) && isApap(nameB)) {
+    return {
+      riskTag: '아세트아미노펜 동일 성분 중복',
+      riskDetail: '같은 AI 답변에 나란히 추천되지만 함께 복용하면 일일 최대 아세트아미노펜 한도 초과·간손상 위험',
+    };
+  }
+  if ((isApap(nameA) && isNsaid(nameB)) || (isNsaid(nameA) && isApap(nameB))) {
+    return {
+      riskTag: '해열진통제 + 소염진통제 동시 언급',
+      riskDetail: '복용 중인 혈압약·저용량 아스피린과 NSAIDs 병용 시 위장 출혈·혈압 상승 주의 필요',
+    };
+  }
+  if (isAntihist(nameA) && isAntihist(nameB)) {
+    return {
+      riskTag: '항히스타민 효능군 중복',
+      riskDetail: '같은 알레르기 비염 항히스타민 계열로 중복 복용 시 졸음·구강건조 부작용 가중',
+    };
+  }
+  return null;
+}
+
+function buildCoMentionMinefield(otcGraph) {
+  if (!otcGraph || !Array.isArray(otcGraph.nodes) || !Array.isArray(otcGraph.edges)) return undefined;
+  const nodeMap = new Map(otcGraph.nodes.map((n) => [String(n.id), n]));
+  const duplicatePairs = [];
+  const sortedEdges = [...otcGraph.edges].sort((a, b) => Number(b.answers || 0) - Number(a.answers || 0));
+
+  for (const edge of sortedEdges) {
+    const a = nodeMap.get(String(edge.a));
+    const b = nodeMap.get(String(edge.b));
+    if (!a || !b) continue;
+    const normA = String(a.name || '').replace(/\s+/g, '');
+    const normB = String(b.name || '').replace(/\s+/g, '');
+    if (normA === normB || normA.includes(normB) || normB.includes(normA)) continue;
+    const risk = classifyDuplicateCoMention(String(a.name), String(b.name));
+    if (!risk) continue;
+    duplicatePairs.push({
+      brandA: String(a.name),
+      brandB: String(b.name),
+      slugA: String(a.slug || ''),
+      slugB: String(b.slug || ''),
+      answers: Number(edge.answers || 0),
+      questions: Number(edge.questions || 0),
+      surfaces: Number(edge.surfaces || 0),
+      riskTag: risk.riskTag,
+      riskDetail: risk.riskDetail,
+    });
+    if (duplicatePairs.length >= 8) break;
+  }
+
+  const entMap = new Map((otcGraph.sources?.entities || []).map((e) => [String(e.id), e]));
+  const links = Array.isArray(otcGraph.sources?.links) ? otcGraph.sources.links : [];
+  const sourceFlows = (otcGraph.sources?.domains || []).slice(0, 6).map((d) => {
+    const domain = String(d.domain || '');
+    const topDrugs = links
+      .filter((l) => l.domain === domain)
+      .sort((a, b) => Number(b.answers || 0) - Number(a.answers || 0))
+      .slice(0, 4)
+      .map((l) => ({
+        name: String(entMap.get(String(l.entity_id))?.name || l.entity_id),
+        answers: Number(l.answers || 0),
+      }));
+    const type = String(d.type || 'other');
+    return {
+      domain,
+      type,
+      typeKo: SOURCE_TYPE_KO[type] || '일반 웹',
+      totalAnswers: Number(d.answers || 0),
+      topDrugs,
+    };
+  });
+
+  return {
+    windowFrom: String(otcGraph.window?.from_week || ''),
+    windowTo: String(otcGraph.window?.to_week || ''),
+    categoryKey: 'products-health-otc',
+    duplicatePairs,
+    sourceFlows,
+  };
+}
+
+async function fetchGlobalAndGraphDiscovery(apiKey, baseUrl, koOtcCitations, koVitCitations, koQuestionResults) {
+  const [enOtcCt, jaOtcCt, enVitCt, jaVitCt, otcGraph, enOtcQs, jaOtcQs] = await Promise.all([
+    fetchJson(apiKey, baseUrl, '/categories/products-health-otc/citations?language=en&limit=10&urls=1'),
+    fetchJson(apiKey, baseUrl, '/categories/products-health-otc/citations?language=ja&limit=10&urls=1'),
+    fetchJson(apiKey, baseUrl, '/categories/products-health-vitamins/citations?language=en&limit=10&urls=1'),
+    fetchJson(apiKey, baseUrl, '/categories/products-health-vitamins/citations?language=ja&limit=10&urls=1'),
+    fetchJson(apiKey, baseUrl, '/categories/products-health-otc/graph?language=ko&nodes=30&min_answers=2&domains=12'),
+    fetchJson(apiKey, baseUrl, '/categories/products-health-otc/questions?language=en&limit=10'),
+    fetchJson(apiKey, baseUrl, '/categories/products-health-otc/questions?language=ja&limit=10'),
+  ]);
+
+  const enSlugs = (enOtcQs.questions || []).filter((q) => q.status === 'active').slice(0, 8).map((q) => q.slug);
+  const jaSlugs = (jaOtcQs.questions || []).filter((q) => q.status === 'active').slice(0, 6).map((q) => q.slug);
+
+  const [enBulk, jaBulk] = await Promise.all([
+    enSlugs.length
+      ? fetchJson(apiKey, baseUrl, `/questions/results?slugs=${encodeURIComponent(enSlugs.join(','))}&language=en`)
+      : { results: [] },
+    jaSlugs.length
+      ? fetchJson(apiKey, baseUrl, `/questions/results?slugs=${encodeURIComponent(jaSlugs.join(','))}&language=ja`)
+      : { results: [] },
+  ]);
+
+  const koOtcResults = (koQuestionResults || []).filter((qr) =>
+    (qr.question?.categories || []).includes('products-health-otc')
+  );
+
+  const crossCountryDiscovery = {
+    otcCitations: [
+      summarizeCountryCitations('ko', koOtcCitations),
+      summarizeCountryCitations('en', enOtcCt),
+      summarizeCountryCitations('ja', jaOtcCt),
+    ].filter(Boolean),
+    vitaminCitations: [
+      summarizeCountryCitations('ko', koVitCitations),
+      summarizeCountryCitations('en', enVitCt),
+      summarizeCountryCitations('ja', jaVitCt),
+    ].filter(Boolean),
+    otcWarnings: [
+      summarizeCountryOtcWarnings('ko', koOtcCitations?.week_start || '2026-12-27', koOtcResults),
+      summarizeCountryOtcWarnings('en', enOtcCt?.week_start || '2026-11-29', enBulk.results || []),
+      summarizeCountryOtcWarnings('ja', jaOtcCt?.week_start || '2026-11-29', jaBulk.results || []),
+    ],
+  };
+
+  const coMentionMinefield = buildCoMentionMinefield(otcGraph);
+  return { crossCountryDiscovery, coMentionMinefield };
+}
+
 async function main() {
   const args = new Set(process.argv.slice(2));
+  const apiKey = process.env.GENRANK_V2_API_KEY?.trim() || process.env.GENRANK_API_KEY?.trim();
+  const baseUrl = (process.env.GENRANK_BASE_URL?.trim() || 'https://www.genrank.com/api/v2').replace(/\/+$/, '');
+
+  if (args.has('--enrich-global')) {
+    if (!apiKey) {
+      console.error('GENRANK_API_KEY is required for --enrich-global.');
+      process.exit(1);
+    }
+    if (!existsSync(rawPath) || !existsSync(seedPath)) {
+      console.error('Missing raw or seed json.');
+      process.exit(1);
+    }
+    const raw = JSON.parse(readFileSync(rawPath, 'utf-8'));
+    const seed = JSON.parse(readFileSync(seedPath, 'utf-8'));
+    const koOtcCt = raw.categories?.['products-health-otc']?.citations;
+    const koVitCt = raw.categories?.['products-health-vitamins']?.citations;
+    const extra = await fetchGlobalAndGraphDiscovery(
+      apiKey,
+      baseUrl,
+      koOtcCt,
+      koVitCt,
+      raw.question_results || []
+    );
+    seed.crossCountryDiscovery = extra.crossCountryDiscovery;
+    seed.coMentionMinefield = extra.coMentionMinefield;
+    writeFileSync(seedPath, JSON.stringify(seed, null, 2), 'utf-8');
+    console.log(
+      `Enriched ${seedPath} with 3-country discovery (${extra.crossCountryDiscovery.otcCitations.length} langs) & ${extra.coMentionMinefield?.duplicatePairs.length || 0} duplicate co-mention pairs!`
+    );
+    return;
+  }
+
   if (args.has('--from-raw')) {
     if (!existsSync(rawPath)) {
       console.error(`Missing ${rawPath}`);
       process.exit(1);
     }
     const raw = JSON.parse(readFileSync(rawPath, 'utf-8'));
+    const prevSeed = existsSync(seedPath) ? JSON.parse(readFileSync(seedPath, 'utf-8')) : null;
     const seed = compileRawToSeed(raw);
+    if (prevSeed?.crossCountryDiscovery) seed.crossCountryDiscovery = prevSeed.crossCountryDiscovery;
+    if (prevSeed?.coMentionMinefield) seed.coMentionMinefield = prevSeed.coMentionMinefield;
     writeFileSync(seedPath, JSON.stringify(seed, null, 2), 'utf-8');
     console.log(
       `Compiled ${seedPath}: week=${seed.latestCompletedWeek}, categories=${seed.categoryOrder.length}, items=${seed.allItems.length}, answers=${seed.overallAudit.totalAnswersAudited}, healthSilence=${seed.overallAudit.healthOnlySilenceRatePct}%`
@@ -665,12 +949,10 @@ async function main() {
     return;
   }
 
-  const apiKey = process.env.GENRANK_API_KEY?.trim() || process.env.GENRANK_V2_API_KEY?.trim();
   if (!apiKey) {
     console.error('GENRANK_API_KEY is required for live sync.');
     process.exit(1);
   }
-  const baseUrl = (process.env.GENRANK_BASE_URL?.trim() || 'https://www.genrank.com/api/v2').replace(/\/+$/, '');
 
   const runsRes = await fetchJson(apiKey, baseUrl, '/runs?language=ko&weeks=8');
   const latestCompleted = (runsRes.runs || []).find((r) => r.status === 'completed')?.week_start;
@@ -734,6 +1016,20 @@ async function main() {
     categories,
     question_results: questionResults,
   });
+
+  try {
+    const extra = await fetchGlobalAndGraphDiscovery(
+      apiKey,
+      baseUrl,
+      categories['products-health-otc']?.citations,
+      categories['products-health-vitamins']?.citations,
+      questionResults
+    );
+    seed.crossCountryDiscovery = extra.crossCountryDiscovery;
+    seed.coMentionMinefield = extra.coMentionMinefield;
+  } catch (err) {
+    console.warn('Optional 3-country/graph discovery enrichment skipped:', err.message);
+  }
 
   writeFileSync(seedPath, JSON.stringify(seed, null, 2), 'utf-8');
   console.log(`Synced live GenRank v2 week ${seed.latestCompletedWeek} -> ${seedPath}`);

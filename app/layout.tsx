@@ -20,14 +20,16 @@ export const metadata: Metadata = {
     siteName: '같이 삼키면 (WithPill)',
     title: '같이 삼키면 — AI 추천 약·영양제 24시간 복약 충돌 시계',
     description:
-      'GenRank.com AI 답변 72.5%가 놓친 처방약 병용 금기. 내 약통에 맞춰 충돌을 판독하고 24시간 안전 복약 시간표와 .ics 매일 알림을 만듭니다.',
+      'GenRank.com AI 답변 72.5%가 놓친 처방약 병용 금기. 처방전 비공개 OCR·식약처 공식 용법·24시간 복약 시계와 .ics 매일 알림을 만듭니다.',
     url: siteUrl,
+    images: [{ url: `${siteUrl}/opengraph-image`, width: 1200, height: 630, alt: '같이 삼키면 — AI 추천 약·영양제 24시간 복약 충돌 시계' }],
   },
   twitter: {
     card: 'summary_large_image',
     title: '같이 삼키면 — AI 추천 약·영양제 24시간 복약 충돌 시계',
     description:
       'AI가 1위로 추천한 약·영양제와 내 처방약의 병용 금기·시간 간격을 3초 만에 확인하세요.',
+    images: [`${siteUrl}/opengraph-image`],
   },
 };
 
