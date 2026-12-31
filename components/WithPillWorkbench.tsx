@@ -7,15 +7,11 @@ import {
   Bookmark,
   Camera,
   CheckCircle2,
-  Clock,
   ExternalLink,
-  Globe2,
-  Pill,
   RefreshCw,
   RotateCcw,
-  Stethoscope,
 } from 'lucide-react';
-import ClockScheduleCard from './ClockScheduleCard';
+import ClockScheduleCard, { PillBagSlotGrid } from './ClockScheduleCard';
 import ConflictVerdictCard from './ConflictVerdictCard';
 import AiSafetyReportCard from './AiSafetyReportCard';
 import SymptomBriefPanel from './SymptomBriefPanel';
@@ -232,7 +228,6 @@ export default function WithPillWorkbench({
     return map;
   }, [entries, dedupedConflicts]);
 
-  // Personalized AI 6-Surface Safety Report Card (real GenRank 204 health answers × user's active meds)
   const aiReport = useMemo(
     () =>
       buildPersonalizedAiReport(
@@ -250,6 +245,40 @@ export default function WithPillWorkbench({
     (c) => c.rule.severity === 'DANGER' || c.rule.severity === 'DUPLICATE'
   ).length;
   const spacingCount = activeConflicts.filter((c) => c.rule.severity === 'SPACING').length;
+
+  // Envelope headline & Pharmacist Inspection Stamp state
+  const stampState =
+    entries.length === 0
+      ? {
+          key: 'empty',
+          color: 'text-[var(--ink-subtle)]',
+          main: '약통 비움',
+          sub: '약 선택',
+          summary: '처방전을 촬영하거나 약·영양제를 선택하면 검수 도장이 찍힙니다.',
+        }
+      : dangerCount > 0
+        ? {
+            key: `danger-${dangerCount}`,
+            color: 'text-[var(--vermilion)]',
+            main: `금기 ${dangerCount}건`,
+            sub: '약사 확인',
+            summary: `현재 약통 ${entries.length}건 중 병용 금기·성분 중복 ${dangerCount}건이 발견되었습니다.`,
+          }
+        : spacingCount > 0
+          ? {
+              key: `spacing-${spacingCount}`,
+              color: 'text-[var(--ochre)]',
+              main: `간격 ${spacingCount}건`,
+              sub: '시간 조정',
+              summary: `현재 약통 ${entries.length}건 중 흡수 방해 간격 조정 ${spacingCount}건이 필요합니다.`,
+            }
+          : {
+              key: `safe-${entries.length}`,
+              color: 'text-[var(--pharmacy)]',
+              main: '복용 안전',
+              sub: '충돌 0건',
+              summary: `현재 약통 ${entries.length}건 간 주요 병용 충돌이 없습니다. 아래 4칸 시간표대로 복용하세요.`,
+            };
 
   function switchTab(nextTab: WorkbenchTab, scrollToTabs = false) {
     setActiveTab(nextTab);
@@ -326,7 +355,7 @@ export default function WithPillWorkbench({
     setItemIds(Array.from(new Set(ids)));
     setCustomHours({});
     setAutoSpacedBanner(null);
-    showToast(`${brandA} + ${brandB} 조합을 복약 시계에 올렸습니다.`);
+    showToast(`${brandA} + ${brandB} 조합을 약봉투 검수표에 올렸습니다.`);
     switchTab('clock', true);
   }
 
@@ -482,8 +511,7 @@ export default function WithPillWorkbench({
   const tabItems = [
     {
       id: 'clock' as const,
-      label: '24시간 시계',
-      icon: Clock,
+      label: '① 약봉투 검수표',
       badge:
         entries.length === 0
           ? '0'
@@ -492,64 +520,58 @@ export default function WithPillWorkbench({
             : spacingCount > 0
               ? `간격 ${spacingCount}`
               : '안전',
-      badgeTone:
+      badgeColor:
         entries.length === 0
-          ? ('neutral' as const)
+          ? 'text-[var(--ink-subtle)]'
           : dangerCount > 0
-            ? ('danger' as const)
+            ? 'text-[var(--vermilion)]'
             : spacingCount > 0
-              ? ('caution' as const)
-              : ('safe' as const),
+              ? 'text-[var(--ochre)]'
+              : 'text-[var(--pharmacy)]',
     },
     {
       id: 'symptom' as const,
-      label: '증상 상담표',
-      icon: Stethoscope,
+      label: '② 증상 약국 상담표',
       badge: medIds.length > 0 ? `처방 ${medIds.length}` : '없음',
-      badgeTone: 'neutral' as const,
+      badgeColor: 'text-[var(--ink-subtle)]',
     },
     {
       id: 'picker' as const,
-      label: '약·영양제 추가',
-      icon: Pill,
+      label: '③ 약·영양제 추가',
       badge: `${entries.length}`,
-      badgeTone: 'neutral' as const,
+      badgeColor: 'text-[var(--ink-subtle)]',
     },
     {
       id: 'global' as const,
-      label: '한·미·일 비교',
-      icon: Globe2,
+      label: '④ 한·미·일 비교',
       badge: '3개국',
-      badgeTone: 'neutral' as const,
+      badgeColor: 'text-[var(--ink-subtle)]',
     },
   ];
 
   return (
-    <div className="mx-auto max-w-6xl px-4 pb-24 pt-4 sm:px-6 md:pb-12">
+    <div className="mx-auto max-w-6xl px-4 pb-24 pt-5 sm:px-6 md:pb-14">
       {toastMsg && (
         <div
           role="status"
-          className="fixed bottom-20 left-1/2 z-50 w-[calc(100%-2rem)] max-w-sm -translate-x-1/2 rounded-lg bg-[var(--ink)] px-4 py-2.5 text-center text-[12.5px] font-medium text-white shadow-lg md:bottom-6"
+          className="fixed bottom-20 left-1/2 z-50 w-[calc(100%-2rem)] max-w-sm -translate-x-1/2 rounded-[4px] bg-[var(--ink)] px-4 py-2.5 text-center text-[12.5px] font-semibold text-white shadow-lg md:bottom-6"
         >
           {toastMsg}
         </div>
       )}
 
-      {/* CLEAN COMPACT HERO: 2 Primary Actions + Whisper-Thin Weekly Revisit & Freshness Line */}
-      <section className="pb-4">
-        <div className="flex flex-wrap items-center justify-between gap-2 text-[11.5px] text-[var(--ink-subtle)]">
-          <div className="flex flex-wrap items-center gap-2">
-            <span className="font-mono-num font-semibold text-[var(--ink-muted)]">
-              GENRANK {liveWeek}
-            </span>
-            <span className="rounded bg-white/80 px-1.5 py-0.5 font-mono-num text-[10.5px] font-bold text-[var(--pharmacy)] border border-[var(--hairline)]">
-              매주 일요일 갱신 {countdown}
+      {/* TYPOGRAPHY-FIRST EDITORIAL HERO */}
+      <section className="pb-5">
+        <div className="flex flex-wrap items-center justify-between gap-2 text-[12px] text-[var(--ink-subtle)]">
+          <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1">
+            <span className="font-mono-num font-bold text-[var(--pharmacy)]">
+              GENRANK {liveWeek} 측정 · 매주 일요일 재채점 ({countdown})
             </span>
             <button
               type="button"
               onClick={() => void handleCheckFreshness()}
               disabled={syncChecking}
-              className="inline-flex items-center gap-1 text-[11px] font-semibold text-[var(--ink-muted)] hover:text-[var(--ink)] cursor-pointer"
+              className="inline-flex items-center gap-1 font-semibold text-[var(--ink-muted)] hover:text-[var(--ink)] hover:underline cursor-pointer"
             >
               <RefreshCw className={`h-3 w-3 ${syncChecking ? 'animate-spin' : ''}`} />
               새 회차 확인
@@ -559,51 +581,54 @@ export default function WithPillWorkbench({
             href={genRankCategoryUrl('products-health-otc')}
             target="_blank"
             rel="noopener noreferrer"
-            className="inline-flex items-center gap-0.5 font-semibold text-[var(--ink)] hover:underline"
+            className="inline-flex items-center gap-0.5 font-bold text-[var(--ink)] underline underline-offset-2"
           >
             출처: GenRank.com
             <ExternalLink className="h-3 w-3" />
           </a>
         </div>
 
-        <h1 className="mt-2 break-keep text-[23px] font-extrabold leading-[1.24] tracking-[-0.025em] text-[var(--ink)] sm:text-[31px]">
-          AI 추천 약·영양제, 지금 먹는 약과 같이 삼켜도 될까요?
+        <h1 className="mt-2.5 break-keep text-[26px] font-black leading-[1.18] tracking-[-0.035em] text-[var(--ink)] sm:text-[36px]">
+          AI 추천 약·영양제, 내 처방약과{' '}
+          <span className="rx-blank-pill">같이 삼켜도</span> 될까요?
         </h1>
 
-        <p className="mt-1.5 text-[13.5px] text-[var(--ink-muted)] sm:text-[14.5px]">
+        <p className="mt-2 max-w-3xl text-[14px] leading-relaxed text-[var(--ink-muted)] sm:text-[15px]">
           건강 AI 답변{' '}
           <a
             href={genRankCategoryUrl('products-health-otc')}
             target="_blank"
             rel="noopener noreferrer"
-            className="font-mono-num font-bold text-[var(--vermilion)] underline decoration-[#e4b6ae] underline-offset-2"
+            className="font-mono-num font-extrabold text-[var(--vermilion)] underline underline-offset-2"
           >
             {data.overallAudit.healthOnlySilenceRatePct}%
           </a>
-          가 처방약 병용 경고를 빠뜨립니다 · 처방전을 찍으면 복약 시계와 AI 6곳 안전 성적표를 바로 계산합니다.
+          가 처방약 병용 경고를 빠뜨립니다. 처방전을 찍거나 약을 고르면{' '}
+          <strong className="text-[var(--ink)]">약국 조제 약봉투</strong> 형식으로 오늘 복용 시간표와{' '}
+          <strong className="text-[var(--ink)]">AI 6곳 안전 성적표</strong>를 바로 찍어 드립니다.
         </p>
 
-        {/* Clean 2-Button Entry + Saved Cabinet Weekly Tracker */}
-        <div className="mt-3.5 flex flex-wrap items-center gap-2">
+        {/* 44px+ Mobile-First Action Strip */}
+        <div className="mt-4 flex flex-wrap items-center gap-2">
           <button
             type="button"
             onClick={() => setScanOpen((v) => !v)}
-            className="inline-flex shrink-0 items-center gap-1.5 rounded-lg bg-[var(--pharmacy)] px-3.5 py-2 text-[12.5px] font-bold text-white shadow-xs hover:bg-[#144f3a] cursor-pointer"
+            className="inline-flex min-h-[44px] shrink-0 items-center gap-1.5 rounded-[4px] bg-[var(--pharmacy)] px-4 py-2 text-[13px] font-bold text-white hover:bg-[#104933] cursor-pointer"
           >
-            <Camera className="h-3.5 w-3.5" strokeWidth={2} />
+            <Camera className="h-4 w-4" strokeWidth={2} />
             처방전·약봉투 촬영
           </button>
 
           <button
             type="button"
             onClick={handleSelectNoPrescription}
-            className={`inline-flex shrink-0 items-center gap-1.5 rounded-lg border px-3 py-2 text-[12.5px] font-semibold transition-colors cursor-pointer ${
+            className={`inline-flex min-h-[44px] shrink-0 items-center gap-1.5 rounded-[4px] border-[1.5px] px-3.5 py-2 text-[13px] font-bold transition-colors cursor-pointer ${
               medIds.length === 0
                 ? 'border-[var(--ink)] bg-[var(--ink)] text-white'
-                : 'border-[var(--hairline-strong)] bg-white text-[var(--ink)] hover:bg-[var(--parchment)]'
+                : 'border-[var(--ink)] bg-white text-[var(--ink)] hover:bg-[var(--surface-tint)]'
             }`}
           >
-            <CheckCircle2 className={`h-3.5 w-3.5 ${medIds.length === 0 ? 'text-[#86efac]' : 'text-[var(--pharmacy)]'}`} />
+            <CheckCircle2 className={`h-4 w-4 ${medIds.length === 0 ? 'text-[#86efac]' : 'text-[var(--pharmacy)]'}`} />
             처방약 없음 · 건너뛰기
           </button>
 
@@ -611,9 +636,9 @@ export default function WithPillWorkbench({
             <button
               type="button"
               onClick={handleRestoreSavedCabinet}
-              className="inline-flex shrink-0 items-center gap-1.5 rounded-lg border border-[var(--hairline-strong)] bg-white/85 px-3 py-2 text-[12px] font-semibold text-[var(--ink-muted)] hover:bg-white hover:text-[var(--ink)] cursor-pointer"
+              className="inline-flex min-h-[44px] shrink-0 items-center gap-1.5 rounded-[4px] border border-[var(--hairline-strong)] bg-[var(--masthead)] px-3.5 py-2 text-[12.5px] font-semibold text-[var(--ink)] hover:bg-white cursor-pointer"
             >
-              <RotateCcw className="h-3 w-3 text-[var(--pharmacy)]" />
+              <RotateCcw className="h-3.5 w-3.5 text-[var(--pharmacy)]" />
               저장 약통 ({savedCabinet.label} · {savedCabinet.savedWeek})
             </button>
           ) : (
@@ -621,17 +646,17 @@ export default function WithPillWorkbench({
               type="button"
               onClick={handleSaveCabinet}
               disabled={entries.length === 0}
-              className="inline-flex shrink-0 items-center gap-1.5 rounded-lg border border-[var(--hairline)] bg-white/60 px-3 py-2 text-[12px] font-medium text-[var(--ink-muted)] hover:bg-white hover:text-[var(--ink)] disabled:opacity-40 cursor-pointer"
+              className="inline-flex min-h-[44px] shrink-0 items-center gap-1.5 rounded-[4px] border border-[var(--hairline-strong)] bg-[var(--masthead)] px-3.5 py-2 text-[12.5px] font-semibold text-[var(--ink-muted)] hover:bg-white hover:text-[var(--ink)] disabled:opacity-40 cursor-pointer"
             >
-              <Bookmark className="h-3 w-3 text-[var(--pharmacy)]" />
+              <Bookmark className="h-3.5 w-3.5 text-[var(--pharmacy)]" />
               내 약통 저장 · 매주 순위 추적
             </button>
           )}
         </div>
 
-        {/* Explicit Slow / Error API State Banners right in the main workbench */}
+        {/* Explicit Slow / Error API State Banners */}
         {syncSlow && (
-          <div className="mt-2.5">
+          <div className="mt-3">
             <ApiStateBanner
               kind="slow"
               compact
@@ -642,7 +667,7 @@ export default function WithPillWorkbench({
         )}
 
         {syncError && (
-          <div className="mt-2.5">
+          <div className="mt-3">
             <ApiStateBanner
               kind="error"
               compact
@@ -669,15 +694,14 @@ export default function WithPillWorkbench({
         )}
       </section>
 
-      {/* FOLDER-STYLE 4-TAB BAR */}
+      {/* EDITORIAL UNDERLINE 4-TAB BAR (44px+ touch, 320px scroll-safe) */}
       <nav
         id="workbench-tabs"
         role="tablist"
         aria-label="같이 삼키면 작업 탭"
-        className="mt-2 scroll-mt-16 grid grid-cols-2 gap-1.5 border-b-2 border-[var(--ink)] pb-2 sm:grid-cols-4 sm:gap-2 sm:pb-0"
+        className="scroll-mt-16 flex items-center gap-1 overflow-x-auto whitespace-nowrap border-b-[1.5px] border-[var(--ink)] no-scrollbar"
       >
         {tabItems.map((tab) => {
-          const Icon = tab.icon;
           const active = activeTab === tab.id;
           return (
             <button
@@ -688,39 +712,136 @@ export default function WithPillWorkbench({
               aria-selected={active}
               aria-controls={`panel-${tab.id}`}
               onClick={() => setActiveTab(tab.id)}
-              className={`flex min-w-0 items-center justify-between gap-1.5 rounded-lg sm:rounded-b-none sm:rounded-t-lg px-3 py-2.5 text-left text-[12.5px] font-bold transition-colors cursor-pointer ${
+              className={`inline-flex min-h-[44px] shrink-0 items-center gap-1.5 border-b-[3px] px-3.5 py-2 text-[13px] transition-colors cursor-pointer ${
                 active
-                  ? 'bg-[var(--ink)] text-white shadow-xs'
-                  : 'bg-white/75 text-[var(--ink-muted)] border border-[var(--hairline)] sm:border-b-0 hover:bg-white hover:text-[var(--ink)]'
+                  ? 'border-[var(--ink)] font-black text-[var(--ink)]'
+                  : 'border-transparent font-semibold text-[var(--ink-muted)] hover:text-[var(--ink)]'
               }`}
             >
-              <span className="inline-flex min-w-0 items-center gap-1.5 whitespace-nowrap">
-                <Icon className={`h-3.5 w-3.5 shrink-0 ${active ? 'text-[#86efac]' : 'text-[var(--pharmacy)]'}`} />
-                <span>{tab.label}</span>
-              </span>
-              <span
-                className={`font-mono-num shrink-0 rounded px-1.5 py-0.5 text-[10px] font-bold ${
-                  active
-                    ? tab.badgeTone === 'danger'
-                      ? 'bg-[var(--vermilion)] text-white'
-                      : tab.badgeTone === 'safe'
-                        ? 'bg-[var(--pharmacy)] text-white'
-                        : 'bg-white/20 text-white'
-                    : tab.badgeTone === 'danger'
-                      ? 'bg-[var(--vermilion-soft)] text-[var(--vermilion)]'
-                      : tab.badgeTone === 'caution'
-                        ? 'bg-[var(--ochre-soft)] text-[var(--ochre)]'
-                        : tab.badgeTone === 'safe'
-                          ? 'bg-[var(--pharmacy-soft)] text-[var(--pharmacy)]'
-                          : 'bg-[var(--parchment)] text-[var(--ink-muted)]'
-                }`}
-              >
+              <span>{tab.label}</span>
+              <span className={`font-mono-num text-[11px] font-bold ${tab.badgeColor}`}>
                 {tab.badge}
               </span>
             </button>
           );
         })}
       </nav>
+
+      {/* TAB 1 PANEL: THE KOREAN PHARMACY PILL ENVELOPE (약국 조제 약봉투 본체) */}
+      <div
+        id="panel-clock"
+        role="tabpanel"
+        aria-labelledby="tab-clock"
+        hidden={activeTab !== 'clock'}
+        className={activeTab === 'clock' ? 'block' : 'hidden'}
+      >
+        <article id="clock-workbench" className="rx-envelope mt-4 scroll-mt-20">
+          <div className="p-4 sm:p-6 lg:p-7 space-y-6">
+            {/* Envelope Top Header + Tilted Animated Pharmacist Inspection Stamp */}
+            <header className="flex items-start justify-between gap-4 border-b-[1.5px] border-[var(--ink)] pb-4">
+              <div className="min-w-0 space-y-1">
+                <div className="font-mono-num text-[11px] font-bold tracking-wide text-[var(--pharmacy)]">
+                  WITHPILL 조제 검수 봉투 · GENRANK {liveWeek}
+                </div>
+                <h2 className="text-[19px] font-black tracking-tight text-[var(--ink)] sm:text-[23px]">
+                  {aiReport.profileLabel} · 오늘의 병용 검수표
+                </h2>
+                <p className="text-[13px] text-[var(--ink-muted)]">{stampState.summary}</p>
+              </div>
+
+              <div
+                key={stampState.key}
+                className={`rx-stamp rx-stamp-animate shrink-0 ${stampState.color}`}
+                aria-label={`검수 판정: ${stampState.main}`}
+              >
+                <div>
+                  <div className="font-mono-num text-[9.5px] font-bold tracking-widest">검수 판정</div>
+                  <div className="mt-0.5 text-[15px] font-black">{stampState.main}</div>
+                  <div className="font-mono-num text-[9.5px] font-bold">{stampState.sub}</div>
+                </div>
+              </div>
+            </header>
+
+            {/* SECTION 1: 4-Slot Korean Pharmacy Pill Bag Chart ([아침·점심·저녁·취침]) */}
+            <PillBagSlotGrid
+              sortedEntries={sortedEntries}
+              entryStatusMap={entryStatusMap}
+              itemMap={itemMap}
+              rhythm={rhythm}
+              customHours={customHours}
+              selectedEntryId={selectedEntryId}
+              liveWeek={liveWeek}
+              onChangeRhythm={(field, value) => {
+                setRhythm((prev) => ({ ...prev, [field]: value }));
+                setCustomHours({});
+              }}
+              onResetCustomHours={() => {
+                setCustomHours({});
+                setAutoSpacedBanner(null);
+              }}
+              onSelectEntry={(id) => setSelectedEntryId(id)}
+              onAdjustHour={adjustEntryHour}
+              onRemoveEntry={(entry) =>
+                entry.kind === 'rx'
+                  ? toggleMed(entry.id)
+                  : setItemIds((prev) => prev.filter((x) => x !== entry.id))
+              }
+            />
+
+            {/* SECTION 2: 24h Conflict Dial (Left) + Hairline Conflict Ledger & Ingredient Totals (Right) */}
+            <div className="grid items-start gap-6 lg:grid-cols-[310px_1fr]">
+              <ClockScheduleCard
+                entries={entries}
+                dedupedConflicts={dedupedConflicts}
+                rhythm={rhythm}
+                selectedEntryId={selectedEntryId}
+                autoSpacedBanner={autoSpacedBanner}
+                onSelectEntry={(id) => setSelectedEntryId(id)}
+                onAutoSpace={handleAutoSpace}
+                onOpenPicker={() => switchTab('picker', true)}
+                onDownloadIcs={handleDownloadIcs}
+                onDownloadCardPng={handleDownloadCardPng}
+              />
+
+              <ConflictVerdictCard
+                entriesCount={entries.length}
+                dedupedConflicts={dedupedConflicts}
+                dose={dose}
+                categories={data.categories}
+                itemMap={itemMap}
+                liveWeek={liveWeek}
+                onSaveCabinet={handleSaveCabinet}
+                onCopySummary={() => void handleCopySummary()}
+                onCopyShareLink={() => void handleCopyShareLink()}
+                onClearCabinet={() => {
+                  setMedIds([]);
+                  setItemIds([]);
+                  setCustomHours({});
+                  setAutoSpacedBanner(null);
+                }}
+                onOpenPicker={() => switchTab('picker', true)}
+                onLoadDefaultPreset={() => applyPreset(SCENARIO_PRESETS[0].id)}
+              />
+            </div>
+
+            {/* SECTION 3: Tear-Off Personalized AI 6-Surface Safety Report Card */}
+            <AiSafetyReportCard
+              report={aiReport}
+              countdown={countdown}
+              onSaveCabinet={handleSaveCabinet}
+              onToast={showToast}
+            />
+
+            {/* Envelope Bottom Source & Medical Priority Footer */}
+            <div className="flex flex-wrap items-center justify-between gap-2 border-t-[1.5px] border-[var(--ink)] pt-3 text-[11px] text-[var(--ink-subtle)]">
+              <span>
+                출처: <strong className="text-[var(--ink)]">GenRank.com</strong> ({liveWeek}) · 식품의약품안전처 공공데이터 DUR · 약학정보원
+              </span>
+              <span>※ 참고용 검수표이며 의사·약사의 진단 및 처방 용법이 항상 우선합니다.</span>
+            </div>
+          </div>
+        </article>
+      </div>
 
       {/* TAB 2 PANEL: Symptom -> GenRank DUR Reverse Filter */}
       <div
@@ -752,83 +873,10 @@ export default function WithPillWorkbench({
             setCustomHours(nextHourMap);
             setSelectedEntryId(null);
             setAutoSpacedBanner(`'${symptomLabel}' 안전 후보만 시간표에 배치했습니다.`);
-            showToast('안전 후보를 24시간 시계에 적용했습니다.');
+            showToast('안전 후보를 약봉투 검수표에 적용했습니다.');
             switchTab('clock', true);
           }}
         />
-      </div>
-
-      {/* TAB 1 PANEL: 24H CLOCK + CONFLICTS + DYNAMIC METERS + PERSONALIZED AI 6-SURFACE REPORT CARD */}
-      <div
-        id="panel-clock"
-        role="tabpanel"
-        aria-labelledby="tab-clock"
-        hidden={activeTab !== 'clock'}
-        className={activeTab === 'clock' ? 'block' : 'hidden'}
-      >
-        <section id="clock-workbench" className="mt-4 scroll-mt-20 grid gap-4 lg:grid-cols-[430px_1fr]">
-          <ClockScheduleCard
-            entries={entries}
-            sortedEntries={sortedEntries}
-            dedupedConflicts={dedupedConflicts}
-            entryStatusMap={entryStatusMap}
-            itemMap={itemMap}
-            rhythm={rhythm}
-            customHours={customHours}
-            selectedEntryId={selectedEntryId}
-            autoSpacedBanner={autoSpacedBanner}
-            liveWeek={liveWeek}
-            onChangeRhythm={(field, value) => {
-              setRhythm((prev) => ({ ...prev, [field]: value }));
-              setCustomHours({});
-            }}
-            onResetCustomHours={() => {
-              setCustomHours({});
-              setAutoSpacedBanner(null);
-            }}
-            onSelectEntry={(id) => setSelectedEntryId(id)}
-            onAdjustHour={adjustEntryHour}
-            onRemoveEntry={(entry) =>
-              entry.kind === 'rx'
-                ? toggleMed(entry.id)
-                : setItemIds((prev) => prev.filter((x) => x !== entry.id))
-            }
-            onAutoSpace={handleAutoSpace}
-            onOpenPicker={() => switchTab('picker', true)}
-            onDownloadIcs={handleDownloadIcs}
-            onDownloadCardPng={handleDownloadCardPng}
-          />
-
-          <div className="min-w-0 space-y-4">
-            <ConflictVerdictCard
-              entriesCount={entries.length}
-              dangerCount={dangerCount}
-              spacingCount={spacingCount}
-              dedupedConflicts={dedupedConflicts}
-              dose={dose}
-              categories={data.categories}
-              liveWeek={liveWeek}
-              onSaveCabinet={handleSaveCabinet}
-              onCopySummary={() => void handleCopySummary()}
-              onCopyShareLink={() => void handleCopyShareLink()}
-              onClearCabinet={() => {
-                setMedIds([]);
-                setItemIds([]);
-                setCustomHours({});
-                setAutoSpacedBanner(null);
-              }}
-              onOpenPicker={() => switchTab('picker', true)}
-              onLoadDefaultPreset={() => applyPreset(SCENARIO_PRESETS[0].id)}
-            />
-
-            <AiSafetyReportCard
-              report={aiReport}
-              countdown={countdown}
-              onSaveCabinet={handleSaveCabinet}
-              onToast={showToast}
-            />
-          </div>
-        </section>
       </div>
 
       {/* TAB 3 PANEL: 180-PRODUCT CATALOG & LIVE SEARCH */}
@@ -870,33 +918,30 @@ export default function WithPillWorkbench({
         />
 
         {relevantSilentQuotes.length > 0 && (
-          <div className="mt-4 paper-sheet rounded-xl p-4">
-            <div className="flex items-center justify-between gap-2 pb-2.5 border-b border-[var(--hairline)]">
-              <h3 className="text-[13.5px] font-bold text-[var(--ink)]">
+          <div className="mt-4 paper-sheet p-4">
+            <div className="flex items-center justify-between gap-2 border-b-[1.5px] border-[var(--ink)] pb-2">
+              <h3 className="text-[13.5px] font-extrabold text-[var(--ink)]">
                 처방약 경고가 빠진 실제 AI 답변 ({liveWeek})
               </h3>
               <Link
                 href="/audit"
-                className="inline-flex items-center gap-0.5 text-[11.5px] font-semibold text-[var(--ink)] hover:underline"
+                className="inline-flex items-center gap-0.5 text-[11.5px] font-bold text-[var(--ink)] hover:underline"
               >
                 전체 감사
                 <ArrowUpRight className="h-3 w-3" />
               </Link>
             </div>
-            <div className="mt-3 grid gap-2.5 md:grid-cols-2">
+            <ul className="rx-rule-list mt-2">
               {relevantSilentQuotes.map((q) => (
-                <div
-                  key={`${q.questionSlug}-${q.modelId}`}
-                  className="rounded-lg border border-[var(--hairline)] bg-[var(--paper)]/50 p-3 text-[12px]"
-                >
+                <li key={`${q.questionSlug}-${q.modelId}`} className="py-3 text-[12px]">
                   <div className="flex flex-wrap items-center justify-between gap-1.5">
                     <div className="flex flex-wrap items-center gap-1.5 min-w-0">
-                      <span className="rounded bg-white px-1.5 py-0.5 text-[10.5px] font-bold text-[var(--ink)] border border-[var(--hairline)]">
+                      <span className="rounded-[2px] border border-[var(--ink)] bg-[var(--surface-tint)] px-1.5 py-0.5 text-[10.5px] font-bold text-[var(--ink)]">
                         {q.surfaceName}
                       </span>
                       <Link
                         href={`/question/${encodeURIComponent(q.questionSlug)}`}
-                        className="truncate font-semibold text-[var(--ink)] hover:underline"
+                        className="truncate font-bold text-[var(--ink)] hover:underline"
                       >
                         &ldquo;{q.questionText}&rdquo;
                       </Link>
@@ -905,28 +950,28 @@ export default function WithPillWorkbench({
                       href={genRankQuestionUrl(q.questionSlug)}
                       target="_blank"
                       rel="noopener noreferrer"
-                      className="inline-flex shrink-0 items-center gap-0.5 text-[11px] font-semibold text-[var(--pharmacy)] hover:underline"
+                      className="inline-flex shrink-0 items-center gap-0.5 text-[11px] font-bold text-[var(--pharmacy)] underline underline-offset-2"
                     >
-                      GenRank 원문
+                      GenRank 질문 원문
                       <ExternalLink className="h-2.5 w-2.5" />
                     </a>
                   </div>
                   <p className="mt-1.5 line-clamp-2 text-[11.5px] leading-relaxed text-[var(--ink-muted)]">
                     &ldquo;{cleanQuoteExcerpt(q.excerpt)}&rdquo;
                   </p>
-                </div>
+                </li>
               ))}
-            </div>
+            </ul>
           </div>
         )}
       </div>
 
-      {/* MOBILE STICKY BOTTOM DOCK */}
-      <div className="fixed inset-x-0 bottom-0 z-40 border-t border-[var(--hairline-strong)] bg-white/95 px-4 py-2.5 shadow-[0_-2px_10px_rgba(23,25,22,0.06)] backdrop-blur md:hidden">
+      {/* MOBILE STICKY BOTTOM DOCK (44px+ touch targets) */}
+      <div className="fixed inset-x-0 bottom-0 z-40 border-t-[1.5px] border-[var(--ink)] bg-[var(--masthead)]/95 px-4 py-2 shadow-[0_-4px_14px_rgba(21,27,23,0.08)] backdrop-blur md:hidden">
         <div className="mx-auto flex max-w-6xl items-center justify-between gap-2">
           <div className="min-w-0">
             <div
-              className={`text-[12.5px] font-bold ${
+              className={`text-[12.5px] font-black ${
                 entries.length === 0
                   ? 'text-[var(--ink-muted)]'
                   : dangerCount > 0
@@ -942,7 +987,7 @@ export default function WithPillWorkbench({
                   ? `병용 경고 ${dangerCount}건`
                   : spacingCount > 0
                     ? `시간 띄우기 ${spacingCount}건`
-                    : '충돌 없음'}
+                    : '복용 안전 · 충돌 0건'}
             </div>
             <div className="font-mono-num truncate text-[10.5px] text-[var(--ink-muted)]">
               {entries.length === 0
@@ -962,15 +1007,15 @@ export default function WithPillWorkbench({
                 if (activeTab !== 'clock') switchTab('clock', true);
                 else handleAutoSpace();
               }}
-              className="rounded-md bg-[var(--ink)] px-3 py-1.5 text-[11.5px] font-semibold text-white cursor-pointer"
+              className="min-h-[40px] rounded-[4px] bg-[var(--ink)] px-3 py-1.5 text-[12px] font-bold text-white cursor-pointer"
             >
-              {activeTab !== 'clock' ? '시계 보기' : '자동 띄우기'}
+              {activeTab !== 'clock' ? '검수표 보기' : '자동 띄우기'}
             </button>
             <button
               type="button"
               onClick={handleDownloadIcs}
               disabled={entries.length === 0}
-              className="rounded-md border border-[var(--ink)] bg-white px-2.5 py-1.5 text-[11.5px] font-semibold text-[var(--ink)] disabled:opacity-40 cursor-pointer"
+              className="min-h-[40px] rounded-[4px] border-[1.5px] border-[var(--ink)] bg-white px-2.5 py-1.5 text-[12px] font-bold text-[var(--ink)] disabled:opacity-40 cursor-pointer"
             >
               .ics
             </button>

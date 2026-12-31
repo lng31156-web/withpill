@@ -2,33 +2,31 @@
 
 import Link from 'next/link';
 import {
-  AlertTriangle,
   ArrowUpRight,
   Bookmark,
-  Check,
   Copy,
   ExternalLink,
   Share2,
-  ShieldAlert,
   ShieldCheck,
   Trash2,
 } from 'lucide-react';
 import ApiStateBanner from './ApiStateBanner';
 import {
   genRankCategoryUrl,
+  genRankEntityUrl,
   genRankQuestionUrl,
   type ActiveDoseSummary,
   type CategoryAuditBundle,
   type EvaluatedConflict,
+  type GenRankRankedBrand,
 } from '@/lib/withpill-types';
 
 interface ConflictVerdictCardProps {
   entriesCount: number;
-  dangerCount: number;
-  spacingCount: number;
   dedupedConflicts: EvaluatedConflict[];
   dose: ActiveDoseSummary;
   categories: Record<string, Omit<CategoryAuditBundle, 'historySeries'>>;
+  itemMap: Map<string, GenRankRankedBrand>;
   liveWeek: string;
   onSaveCabinet: () => void;
   onCopySummary: () => void;
@@ -58,13 +56,26 @@ function findRelatedQuestionSlug(
   return chosen ? { slug: chosen.slug, text: chosen.text } : null;
 }
 
+function findConflictGenRankBrand(
+  conflict: EvaluatedConflict,
+  itemMap: Map<string, GenRankRankedBrand>
+): GenRankRankedBrand | null {
+  if (conflict.itemBKind === 'genrank') return itemMap.get(conflict.itemBId) || null;
+  if (conflict.itemAKind === 'genrank') return itemMap.get(conflict.itemAId) || null;
+  return null;
+}
+
+/**
+ * Right Pane inside the Pharmacy Envelope:
+ * Clean 1px ink hairline prescription conflict ledger (zero nested rounded-box clutter)
+ * with direct GenRank brand (/e/), category (/c/), and question (/q/) source links + dynamic ingredient totals.
+ */
 export default function ConflictVerdictCard({
   entriesCount,
-  dangerCount,
-  spacingCount,
   dedupedConflicts,
   dose,
   categories,
+  itemMap,
   liveWeek,
   onSaveCabinet,
   onCopySummary,
@@ -74,36 +85,19 @@ export default function ConflictVerdictCard({
   onLoadDefaultPreset,
 }: ConflictVerdictCardProps) {
   return (
-    <>
-      <div className="paper-sheet rounded-xl p-4">
-        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--hairline)] pb-2.5">
-          <div className="flex items-center gap-2">
-            <h2 className="text-[15px] font-bold text-[var(--ink)]">충돌 판독</h2>
-            {entriesCount > 0 && (
-              <span
-                className={`rounded px-2 py-0.5 text-[11px] font-bold ${
-                  dangerCount > 0
-                    ? 'bg-[var(--vermilion-soft)] text-[var(--vermilion)]'
-                    : spacingCount > 0
-                      ? 'bg-[var(--ochre-soft)] text-[var(--ochre)]'
-                      : 'bg-[var(--pharmacy-soft)] text-[var(--pharmacy)]'
-                }`}
-              >
-                {dangerCount > 0
-                  ? `경고 ${dangerCount}건`
-                  : spacingCount > 0
-                    ? `간격 ${spacingCount}건`
-                    : '충돌 없음'}
-              </span>
-            )}
-          </div>
+    <div className="min-w-0 space-y-5">
+      <div>
+        <div className="flex flex-wrap items-center justify-between gap-2 pb-2">
+          <h3 className="text-[12.5px] font-extrabold tracking-tight text-[var(--ink)]">
+            2. 병용 검수 내역 · GenRank 원문 직결
+          </h3>
 
           <div className="flex items-center gap-1">
             <button
               type="button"
               onClick={onSaveCabinet}
               disabled={entriesCount === 0}
-              className="inline-flex items-center gap-1 rounded border border-[var(--hairline-strong)] bg-white px-2 py-1 text-[11px] font-semibold text-[var(--ink)] hover:bg-[var(--parchment)] disabled:opacity-40 cursor-pointer"
+              className="inline-flex min-h-[34px] items-center gap-1 rounded-[3px] border border-[var(--hairline-strong)] bg-white px-2.5 py-1 text-[11px] font-bold text-[var(--ink)] hover:bg-[var(--surface-tint)] disabled:opacity-40 cursor-pointer"
             >
               <Bookmark className="h-3 w-3 text-[var(--pharmacy)]" />
               저장
@@ -112,7 +106,7 @@ export default function ConflictVerdictCard({
               type="button"
               onClick={onCopySummary}
               disabled={entriesCount === 0}
-              className="inline-flex items-center gap-1 rounded border border-[var(--hairline)] bg-white px-2 py-1 text-[11px] text-[var(--ink-muted)] hover:bg-[var(--parchment)] disabled:opacity-40 cursor-pointer"
+              className="inline-flex min-h-[34px] items-center gap-1 rounded-[3px] border border-[var(--hairline)] bg-white px-2.5 py-1 text-[11px] font-semibold text-[var(--ink-muted)] hover:bg-[var(--surface-tint)] disabled:opacity-40 cursor-pointer"
             >
               <Copy className="h-3 w-3" />
               복사
@@ -121,160 +115,162 @@ export default function ConflictVerdictCard({
               type="button"
               onClick={onCopyShareLink}
               disabled={entriesCount === 0}
-              className="rounded border border-[var(--hairline)] bg-white p-1.5 text-[var(--ink-muted)] hover:bg-[var(--parchment)] disabled:opacity-40 cursor-pointer"
+              className="inline-flex min-h-[34px] items-center justify-center rounded-[3px] border border-[var(--hairline)] bg-white px-2 text-[var(--ink-muted)] hover:bg-[var(--surface-tint)] disabled:opacity-40 cursor-pointer"
               aria-label="공유 링크 복사"
             >
-              <Share2 className="h-3 w-3" />
+              <Share2 className="h-3.5 w-3.5" />
             </button>
             {entriesCount > 0 && (
               <button
                 type="button"
                 onClick={onClearCabinet}
-                className="rounded border border-[var(--hairline)] p-1.5 text-[var(--ink-subtle)] hover:bg-[var(--vermilion-soft)] hover:text-[var(--vermilion)] cursor-pointer"
+                className="inline-flex min-h-[34px] items-center justify-center rounded-[3px] border border-[var(--hairline)] bg-white px-2 text-[var(--ink-subtle)] hover:bg-[var(--vermilion-soft)] hover:text-[var(--vermilion)] cursor-pointer"
                 aria-label="약통 비우기"
               >
-                <Trash2 className="h-3 w-3" />
+                <Trash2 className="h-3.5 w-3.5" />
               </button>
             )}
           </div>
         </div>
 
         {entriesCount === 0 ? (
-          <div className="mt-3">
-            <ApiStateBanner
-              kind="empty"
-              title="선택된 약이 없습니다."
-              detail="처방전을 촬영하거나 '약·영양제 추가' 탭에서 복용 중인 약을 골라 주세요."
-              actionLabel="약·영양제 직접 고르기"
-              onAction={onOpenPicker}
-              secondaryLabel="감기약 예시 불러오기"
-              onSecondaryAction={onLoadDefaultPreset}
-            />
+          <ApiStateBanner
+            kind="empty"
+            title="선택된 약이 없습니다."
+            detail="처방전을 촬영하거나 '약·영양제 추가' 탭에서 복용 중인 약을 골라 주세요."
+            actionLabel="약·영양제 직접 고르기"
+            onAction={onOpenPicker}
+            secondaryLabel="감기약 예시 불러오기"
+            onSecondaryAction={onLoadDefaultPreset}
+          />
+        ) : dedupedConflicts.length === 0 ? (
+          <div className="flex items-center gap-2 border-y-[1.5px] border-[var(--pharmacy)] bg-[var(--pharmacy-soft)] px-3.5 py-3.5 text-[13px] font-bold text-[var(--pharmacy)]">
+            <ShieldCheck className="h-4 w-4 shrink-0" />
+            현재 선택된 약 간 주요 병용 금기·간격 충돌이 없습니다.
           </div>
         ) : (
-          <div className="mt-3 space-y-2">
-            {dedupedConflicts.length === 0 ? (
-              <div className="flex items-center gap-2 rounded-lg border border-[#b9dbc9] bg-[var(--pharmacy-soft)] px-3.5 py-3 text-[13px] font-semibold text-[var(--pharmacy)]">
-                <ShieldCheck className="h-4 w-4 shrink-0" />
-                현재 선택된 약 간 주요 병용 금기·간격 충돌이 없습니다.
-              </div>
-            ) : (
-              dedupedConflicts.map((c) => {
-                const isDanger = c.rule.severity === 'DANGER' || c.rule.severity === 'DUPLICATE';
-                const resolvedByTime = !c.isTimeOverlap && c.rule.minGapHours < 24;
-                const badgeText = resolvedByTime
-                  ? `간격 확보 (${c.currentGapHours}h)`
-                  : c.rule.severity === 'DANGER'
-                    ? '병용 금기'
-                    : c.rule.severity === 'DUPLICATE'
-                      ? '성분 중복'
-                      : c.rule.severity === 'SPACING'
-                        ? `${c.rule.minGapHours}h 띄우기`
-                        : '복용 주의';
-                const relatedQ = findRelatedQuestionSlug(c, categories);
+          <ul className="rx-rule-list">
+            {dedupedConflicts.map((c) => {
+              const isDanger = c.rule.severity === 'DANGER' || c.rule.severity === 'DUPLICATE';
+              const resolvedByTime = !c.isTimeOverlap && c.rule.minGapHours < 24;
+              const badgeText = resolvedByTime
+                ? `간격 확보 ${c.currentGapHours}h`
+                : c.rule.severity === 'DANGER'
+                  ? '병용 금기'
+                  : c.rule.severity === 'DUPLICATE'
+                    ? '성분 중복'
+                    : c.rule.severity === 'SPACING'
+                      ? `${c.rule.minGapHours}h 띄우기`
+                      : '복용 주의';
+              const badgeBg = resolvedByTime
+                ? 'bg-[var(--pharmacy)] text-white'
+                : isDanger
+                  ? 'bg-[var(--vermilion)] text-white'
+                  : 'bg-[var(--ochre)] text-white';
 
-                return (
-                  <article
-                    key={`${c.rule.id}-${c.itemAId}-${c.itemBId}`}
-                    className={`rounded-lg border px-3 py-2.5 ${
-                      resolvedByTime
-                        ? 'border-[#b9dbc9] bg-[var(--pharmacy-soft)]/60'
-                        : isDanger
-                          ? 'border-[#e4b6ae] bg-[var(--vermilion-soft)]/65'
-                          : 'border-[#e4cfa8] bg-[var(--ochre-soft)]/60'
-                    }`}
-                  >
-                    <div className="flex items-center justify-between gap-2">
-                      <div className="flex items-center gap-1.5 min-w-0">
-                        {resolvedByTime ? (
-                          <Check className="h-3.5 w-3.5 shrink-0 text-[var(--pharmacy)]" strokeWidth={2.3} />
-                        ) : isDanger ? (
-                          <ShieldAlert className="h-3.5 w-3.5 shrink-0 text-[var(--vermilion)]" strokeWidth={2} />
-                        ) : (
-                          <AlertTriangle className="h-3.5 w-3.5 shrink-0 text-[var(--ochre)]" strokeWidth={2} />
-                        )}
-                        <span
-                          className={`shrink-0 rounded px-1.5 py-0.5 text-[10px] font-bold ${
-                            resolvedByTime
-                              ? 'bg-white text-[var(--pharmacy)]'
-                              : isDanger
-                                ? 'bg-[var(--vermilion)] text-white'
-                                : 'bg-[var(--ochre)] text-white'
-                          }`}
-                        >
-                          {badgeText}
-                        </span>
-                        <span className="truncate text-[13px] font-bold text-[var(--ink)]">
-                          {c.itemAName.split(' (')[0]} + {c.itemBName.split(' (')[0]}
-                        </span>
-                      </div>
+              const relatedQ = findRelatedQuestionSlug(c, categories);
+              const relatedBrand = findConflictGenRankBrand(c, itemMap);
 
-                      <Link
-                        href={`/pair/${c.rule.slug}`}
-                        className="shrink-0 inline-flex items-center gap-0.5 text-[11px] font-semibold text-[var(--ink)] hover:underline"
+              return (
+                <li
+                  key={`${c.rule.id}-${c.itemAId}-${c.itemBId}`}
+                  className={`py-3 ${
+                    resolvedByTime
+                      ? 'bg-[var(--pharmacy-soft)]/35 -mx-1 px-1'
+                      : isDanger
+                        ? 'bg-[var(--vermilion-soft)]/45 -mx-1 px-1'
+                        : ''
+                  }`}
+                >
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div className="flex items-center gap-2 min-w-0">
+                      <span
+                        className={`font-mono-num shrink-0 rounded-[2px] px-1.5 py-0.5 text-[10.5px] font-extrabold ${badgeBg}`}
                       >
-                        상세
-                        <ArrowUpRight className="h-3 w-3" />
-                      </Link>
+                        {badgeText}
+                      </span>
+                      <span className="truncate text-[14px] font-extrabold text-[var(--ink)]">
+                        {c.itemAName.split(' (')[0]} + {c.itemBName.split(' (')[0]}
+                      </span>
                     </div>
 
-                    <p className="mt-1 text-[12px] leading-snug text-[var(--ink-muted)]">
-                      {c.rule.headline}
-                    </p>
+                    <Link
+                      href={`/pair/${c.rule.slug}`}
+                      className="shrink-0 inline-flex items-center gap-0.5 text-[11.5px] font-bold text-[var(--ink)] hover:underline"
+                    >
+                      상세 근거
+                      <ArrowUpRight className="h-3 w-3" />
+                    </Link>
+                  </div>
 
-                    <div className="mt-1.5 flex flex-wrap items-center gap-x-2.5 gap-y-1 text-[10.5px]">
-                      {typeof c.genRankSilencePct === 'number' && c.genRankCategoryKey && (
-                        <a
-                          href={genRankCategoryUrl(c.genRankCategoryKey)}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          className="font-mono-num inline-flex items-center gap-0.5 font-semibold text-[var(--vermilion)] hover:underline"
-                        >
-                          GenRank AI 침묵 {c.genRankSilencePct}% ({liveWeek})
-                          <ExternalLink className="h-2.5 w-2.5" />
-                        </a>
-                      )}
-                      {relatedQ && (
-                        <a
-                          href={genRankQuestionUrl(relatedQ.slug)}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          className="inline-flex items-center gap-0.5 font-semibold text-[var(--pharmacy)] hover:underline"
-                          title={relatedQ.text}
-                        >
-                          실측 질문 원문
-                          <ExternalLink className="h-2.5 w-2.5" />
-                        </a>
-                      )}
+                  <p className="mt-1 text-[12.5px] leading-snug text-[var(--ink-muted)]">
+                    {c.rule.headline}
+                  </p>
+
+                  {/* Direct 3-way GenRank Source Links (/e/ brand, /c/ category, /q/ question) + Official Guideline */}
+                  <div className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px]">
+                    {relatedBrand && (
                       <a
-                        href={c.rule.sourceUrl}
+                        href={genRankEntityUrl(relatedBrand.slug)}
                         target="_blank"
                         rel="noopener noreferrer"
-                        className="inline-flex items-center gap-0.5 text-[var(--ink-subtle)] hover:text-[var(--ink)] underline"
+                        className="inline-flex items-center gap-0.5 font-bold text-[var(--pharmacy)] underline underline-offset-2"
                       >
-                        {c.rule.sourceName.split(' ')[0]} 기준
+                        브랜드 {relatedBrand.name}
                         <ExternalLink className="h-2.5 w-2.5" />
                       </a>
-                    </div>
-                  </article>
-                );
-              })
-            )}
-          </div>
+                    )}
+                    {typeof c.genRankSilencePct === 'number' && c.genRankCategoryKey && (
+                      <a
+                        href={genRankCategoryUrl(c.genRankCategoryKey)}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="font-mono-num inline-flex items-center gap-0.5 font-bold text-[var(--vermilion)] underline underline-offset-2"
+                      >
+                        AI 침묵 {c.genRankSilencePct}% ({liveWeek})
+                        <ExternalLink className="h-2.5 w-2.5" />
+                      </a>
+                    )}
+                    {relatedQ && (
+                      <a
+                        href={genRankQuestionUrl(relatedQ.slug)}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="inline-flex items-center gap-0.5 font-semibold text-[var(--ink)] underline underline-offset-2"
+                        title={relatedQ.text}
+                      >
+                        질문 원문
+                        <ExternalLink className="h-2.5 w-2.5" />
+                      </a>
+                    )}
+                    <a
+                      href={c.rule.sourceUrl}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="inline-flex items-center gap-0.5 text-[var(--ink-subtle)] hover:text-[var(--ink)] hover:underline"
+                    >
+                      {c.rule.sourceName.split(' ')[0]} 기준
+                      <ExternalLink className="h-2.5 w-2.5" />
+                    </a>
+                  </div>
+                </li>
+              );
+            })}
+          </ul>
         )}
       </div>
 
-      {/* Dynamic Per-Drug Active Ingredient Summation (omits absent/0mg ingredients; hidden when empty) */}
+      {/* Compact Hairline Dynamic Ingredient Totals (omits 0mg/absent ingredients; hidden when empty) */}
       {entriesCount > 0 && dose.meters.length > 0 && (
-        <div className="paper-sheet rounded-xl p-4" data-testid="active-ingredient-meters">
-          <div className="flex items-center justify-between gap-2 border-b border-[var(--hairline)] pb-2">
-            <h3 className="text-[13px] font-bold text-[var(--ink)]">선택 약품 성분 합산</h3>
+        <div data-testid="active-ingredient-meters">
+          <div className="flex items-center justify-between border-b border-[var(--ink)] pb-1.5 text-[12px]">
+            <h3 className="font-extrabold text-[var(--ink)]">선택 약품 성분 합산</h3>
             <span className="font-mono-num text-[11px] font-semibold text-[var(--ink-subtle)]">
-              {dose.meters.length}개 성분
+              {dose.meters.length}개 활성 성분
             </span>
           </div>
 
-          <div className="mt-3 grid gap-2.5 sm:grid-cols-2">
+          <div className="grid grid-cols-1 divide-y divide-[var(--hairline)] border-b border-[var(--hairline-strong)] sm:grid-cols-2 sm:divide-y-0">
             {dose.meters.map((meter) => {
               const valueColor =
                 meter.tone === 'danger'
@@ -292,15 +288,15 @@ export default function ConflictVerdictCard({
               return (
                 <div
                   key={meter.id}
-                  className="rounded-lg border border-[var(--hairline)] bg-[var(--paper)]/40 px-3 py-2"
+                  className="py-2.5 sm:px-2.5 sm:border-b sm:border-[var(--hairline)] sm:odd:border-r sm:odd:border-[var(--hairline)] sm:odd:pl-0 sm:even:pr-0"
                 >
-                  <div className="flex items-baseline justify-between gap-2 text-[11.5px]">
+                  <div className="flex items-baseline justify-between gap-2 text-[12px]">
                     <span className="truncate font-bold text-[var(--ink)]">{meter.label}</span>
-                    <span className={`font-mono-num shrink-0 font-bold ${valueColor}`}>
+                    <span className={`font-mono-num shrink-0 font-extrabold ${valueColor}`}>
                       {meter.valueText}
                     </span>
                   </div>
-                  <div className="mt-1.5 h-1.5 w-full overflow-hidden rounded-full bg-[var(--parchment)]">
+                  <div className="mt-1.5 h-1.5 w-full overflow-hidden bg-[var(--parchment)]">
                     <div
                       className={`h-full transition-all ${barColor}`}
                       style={{ width: `${Math.max(10, Math.min(100, meter.ratioPct))}%` }}
@@ -315,6 +311,6 @@ export default function ConflictVerdictCard({
           </div>
         </div>
       )}
-    </>
+    </div>
   );
 }

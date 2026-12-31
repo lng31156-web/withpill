@@ -5,7 +5,7 @@ import { ArrowLeft, ArrowUpRight, ExternalLink } from 'lucide-react';
 import { INTERACTION_RULES, PRESCRIPTION_MEDS } from '@/lib/dur-rules';
 import { fetchEntityLiveOverview, getWithPillBundle } from '@/lib/genrank-live';
 import { readSessionGenRankKey } from '@/lib/session-key';
-import { genRankCategoryUrl, getSiteBaseUrl } from '@/lib/withpill-types';
+import { genRankCategoryUrl, genRankEntityUrl, getSiteBaseUrl } from '@/lib/withpill-types';
 
 export const dynamic = 'force-dynamic';
 
@@ -83,15 +83,26 @@ export default async function BrandSafetyPage({ params }: Props) {
           <span className="font-mono-num text-[12px] font-semibold text-[var(--pharmacy)]">
             GenRank {brand.categoryNameKo} #{brand.rank} · {bundle.latestCompletedWeek} 회차
           </span>
-          <a
-            href={genRankCategoryUrl(brand.categoryKey)}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="inline-flex items-center gap-1 text-[12px] font-medium text-[var(--ink)] underline"
-          >
-            GenRank.com 원본 순위
-            <ExternalLink className="h-3.5 w-3.5" />
-          </a>
+          <div className="flex flex-wrap items-center gap-3 text-[12px]">
+            <a
+              href={genRankEntityUrl(brand.slug)}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex items-center gap-1 font-bold text-[var(--pharmacy)] underline"
+            >
+              GenRank 브랜드 원문
+              <ExternalLink className="h-3.5 w-3.5" />
+            </a>
+            <a
+              href={genRankCategoryUrl(brand.categoryKey)}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex items-center gap-1 font-medium text-[var(--ink)] underline"
+            >
+              분야 순위 원문
+              <ExternalLink className="h-3.5 w-3.5" />
+            </a>
+          </div>
         </div>
 
         <h1 className="mt-2 text-[26px] font-extrabold tracking-tight text-[var(--ink)] sm:text-[32px]">

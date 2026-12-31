@@ -52,63 +52,65 @@ export default function SiteHeader() {
 
   return (
     <>
-      <header className="sticky top-0 z-40 border-b border-[var(--hairline-strong)] bg-white/95 backdrop-blur-sm">
-        <div className="mx-auto flex max-w-6xl items-center justify-between gap-3 px-4 py-3 sm:px-6">
-          <Link href="/" className="flex items-center gap-2.5 group shrink-0">
+      <header className="sticky top-0 z-40 border-b-[1.5px] border-[var(--ink)] bg-[var(--masthead)]/95 backdrop-blur-sm">
+        <div className="mx-auto flex max-w-6xl items-center justify-between gap-2 px-4 py-2 sm:px-6">
+          <Link href="/" className="flex min-h-[44px] items-center gap-2.5 group shrink-0">
             <svg
-              width="28"
-              height="28"
+              width="26"
+              height="26"
               viewBox="0 0 28 28"
               fill="none"
               aria-hidden="true"
               className="shrink-0"
             >
-              <circle cx="14" cy="14" r="12.5" stroke="#171916" strokeWidth="1.5" fill="#ffffff" />
-              <path d="M14 5.5V14L19.5 17.2" stroke="#171916" strokeWidth="1.6" strokeLinecap="round" />
+              <circle cx="14" cy="14" r="12.5" stroke="#151b17" strokeWidth="1.6" fill="#ffffff" />
+              <path d="M14 5.5V14L19.5 17.2" stroke="#151b17" strokeWidth="1.6" strokeLinecap="round" />
               <circle cx="14" cy="14" r="2" fill="#b92b19" />
-              <path d="M5.5 14A8.5 8.5 0 0 1 14 5.5" stroke="#b92b19" strokeWidth="2.2" strokeLinecap="round" />
+              <path d="M5.5 14A8.5 8.5 0 0 1 14 5.5" stroke="#b92b19" strokeWidth="2.3" strokeLinecap="round" />
             </svg>
             <div className="leading-tight">
-              <span className="block text-[15px] font-bold tracking-tight text-[var(--ink)]">
+              <span className="block text-[15px] font-black tracking-tight text-[var(--ink)]">
                 같이 삼키면
               </span>
               <span className="hidden sm:block text-[11px] text-[var(--ink-subtle)] tracking-tight">
-                AI 추천 약·영양제 24시간 복약 충돌 시계
+                약국 가기 전 3초 조제 검수표
               </span>
             </div>
           </Link>
 
-          <nav aria-label="주 메뉴" className="flex items-center gap-1 sm:gap-2 shrink-0">
+          <nav aria-label="주 메뉴" className="flex items-center gap-1 sm:gap-3 shrink-0">
             {NAV_ITEMS.map((item) => {
               const active =
                 item.href === '/'
                   ? pathname === '/'
                   : pathname.startsWith(item.href.split('/').slice(0, 2).join('/'));
               const mobileShort =
-                item.href === '/' ? '시계' : item.href === '/audit' ? 'AI 감사' : '금기 사전';
+                item.href === '/' ? '검수표' : item.href === '/audit' ? 'AI 감사' : '금기 사전';
+              const desktopLabel =
+                item.href === '/' ? '조제 검수표' : item.label;
               return (
                 <Link
                   key={item.href}
                   href={item.href}
-                  className={`whitespace-nowrap rounded-md px-2 py-1.5 text-[12px] sm:px-2.5 sm:text-[13px] font-medium transition-colors ${
+                  className={`inline-flex min-h-[40px] items-center whitespace-nowrap px-1.5 sm:px-2 text-[12px] sm:text-[13px] transition-colors ${
                     active
-                      ? 'bg-[var(--ink)] text-white'
-                      : 'text-[var(--ink-muted)] hover:bg-[var(--parchment)] hover:text-[var(--ink)]'
+                      ? 'font-extrabold text-[var(--ink)] underline decoration-2 underline-offset-4'
+                      : 'font-semibold text-[var(--ink-muted)] hover:text-[var(--ink)]'
                   }`}
                 >
                   <span className="sm:hidden">{mobileShort}</span>
-                  <span className="hidden sm:inline">{item.label}</span>
+                  <span className="hidden sm:inline">{desktopLabel}</span>
                 </Link>
               );
             })}
             <button
               type="button"
               onClick={() => setKeyModalOpen(true)}
-              className="ml-0.5 inline-flex items-center gap-1.5 whitespace-nowrap rounded-md border border-[var(--hairline-strong)] bg-white px-2 py-1.5 sm:px-2.5 text-[12px] font-medium text-[var(--ink)] hover:bg-[var(--parchment)] transition-colors cursor-pointer"
+              className="ml-0.5 inline-flex min-h-[40px] items-center gap-1.5 whitespace-nowrap rounded-[3px] border-[1.5px] border-[var(--ink)] bg-white px-2.5 text-[12px] font-bold text-[var(--ink)] hover:bg-[var(--surface-tint)] transition-colors cursor-pointer"
               title="내 GenRank API 키로 실시간 검색 테스트"
               aria-label="실시간 GenRank API 연결"
             >
-              <KeyRound className="h-3.5 w-3.5 text-[var(--pharmacy)]" strokeWidth={1.7} />
+              <KeyRound className="h-3.5 w-3.5 text-[var(--pharmacy)]" strokeWidth={1.8} />
               <span className="hidden md:inline">실시간 API</span>
             </button>
           </nav>

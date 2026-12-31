@@ -1,20 +1,28 @@
 @import "tailwindcss";
 
+/*
+ * 같이 삼키면 (WithPill) — 약국 조제 약봉투 (Korean Pharmacy Envelope) 디자인 시스템
+ * - 한국 약국 조제 봉투의 읽기 순서(상단 띠 → 복약 검수 도장 → 4칸 복용표 → 1px 헤어라인 내역 → 절취선 아래 AI 성적표)를 그대로 화면 구조에 반영
+ * - 모바일 320px~390px 우선 설계, 44px 이상 터치 영역, Pretendard + IBM Plex Mono(tabular-nums)
+ * - 보라·파랑 그라데이션, 유리 효과, 이모지 아이콘, 중첩 카드 그리드 배제
+ */
 :root {
-  --paper: #ece8de;
+  --paper: #ebe6da;
   --surface: #ffffff;
+  --surface-tint: #faf8f2;
+  --masthead: #f7f4ec;
   --parchment: #e4dfd2;
-  --hairline: #d4cdbd;
-  --hairline-strong: #b9b09c;
-  --ink: #171916;
-  --ink-muted: #4b5049;
-  --ink-subtle: #666b63;
+  --hairline: #d7d0c0;
+  --hairline-strong: #b9b19f;
+  --ink: #151b17;
+  --ink-muted: #465249;
+  --ink-subtle: #5c685f;
   --vermilion: #b92b19;
-  --vermilion-soft: #fcf0ee;
+  --vermilion-soft: #fdf2f0;
   --ochre: #9a5b0b;
-  --ochre-soft: #fbf3e4;
-  --pharmacy: #1a6349;
-  --pharmacy-soft: #eaf5ef;
+  --ochre-soft: #fcf5e6;
+  --pharmacy: #155e42;
+  --pharmacy-soft: #edf6f1;
 }
 
 html {
@@ -22,15 +30,25 @@ html {
   color: var(--ink);
   scroll-behavior: smooth;
   overflow-x: clip;
+  -webkit-text-size-adjust: 100%;
 }
 
 body {
   background-color: var(--paper);
+  background-image: radial-gradient(rgba(21, 27, 23, 0.055) 1px, transparent 1px);
+  background-size: 20px 20px;
   color: var(--ink);
-  font-family: "Pretendard Variable", "Pretendard", "Noto Sans KR", -apple-system, BlinkMacSystemFont, system-ui, sans-serif;
+  font-family: "Pretendard Variable", "Pretendard", "Apple SD Gothic Neo", "Noto Sans KR", -apple-system, BlinkMacSystemFont, system-ui, sans-serif;
   -webkit-font-smoothing: antialiased;
   text-rendering: optimizeLegibility;
+  word-break: keep-all;
+  overflow-wrap: anywhere;
   overflow-x: clip;
+}
+
+:focus-visible {
+  outline: 2.5px solid var(--pharmacy);
+  outline-offset: 2px;
 }
 
 .font-mono-num {
@@ -42,22 +60,111 @@ body {
   border-color: var(--hairline);
 }
 
+/* 실물 오브젝트 ①: 약국 조제 약봉투 본체 (상단 녹·적 조제 띠 + 잉크 테두리) */
+.rx-envelope {
+  position: relative;
+  background-color: var(--surface);
+  border: 1.5px solid var(--ink);
+  border-radius: 3px;
+  box-shadow: 0 12px 30px rgba(21, 27, 23, 0.075);
+  overflow: hidden;
+  min-width: 0;
+  max-width: 100%;
+}
+
+.rx-envelope::before {
+  content: "";
+  display: block;
+  width: 100%;
+  height: 7px;
+  background: repeating-linear-gradient(
+    115deg,
+    var(--pharmacy) 0 18px,
+    #ffffff 18px 28px,
+    var(--vermilion) 28px 36px,
+    #ffffff 36px 46px
+  );
+}
+
+/* 실물 오브젝트 ②: 약사 검수 도장 (기울어진 원형 이중 인장) */
+.rx-stamp {
+  display: grid;
+  place-items: center;
+  width: 80px;
+  height: 80px;
+  border-radius: 9999px;
+  border: 2.2px solid currentColor;
+  box-shadow: inset 0 0 0 2px #ffffff, inset 0 0 0 3.2px currentColor;
+  text-align: center;
+  transform: rotate(-8deg);
+  line-height: 1.15;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .rx-stamp-animate {
+    animation: rxStampPop 0.28s cubic-bezier(0.22, 1, 0.36, 1);
+  }
+  @keyframes rxStampPop {
+    0% {
+      transform: rotate(-8deg) scale(1.3);
+      opacity: 0.2;
+    }
+    100% {
+      transform: rotate(-8deg) scale(1);
+      opacity: 1;
+    }
+  }
+}
+
+/* 실물 오브젝트 ③: 조제 약봉투 절취선 */
+.rx-tear {
+  border-top: 1.5px dashed var(--hairline-strong);
+}
+
+/* 실물 오브젝트 ④: 중첩 카드를 배제한 1px 잉크 헤어라인 목록 */
+.rx-rule-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  border-top: 1.5px solid var(--ink);
+}
+
+.rx-rule-list > li {
+  border-bottom: 1px solid var(--hairline);
+}
+
+.rx-rule-list > li:last-child {
+  border-bottom: 1.5px solid var(--ink);
+}
+
+/* 에디토리얼 핵심 강조 밑줄 배지 */
+.rx-blank-pill {
+  background-color: #fbeeed;
+  color: var(--vermilion);
+  border-bottom: 2px dashed var(--vermilion);
+  padding: 0 4px;
+  white-space: nowrap;
+}
+
+/* 보조 페이지(감사·금기사전·브랜드·카테고리·질문) 공용 처방지 시트 */
 .paper-sheet {
   background-color: var(--surface);
-  border: 1px solid var(--hairline);
-  box-shadow: 0 2px 8px rgba(23, 25, 22, 0.055);
+  border: 1.5px solid var(--hairline-strong);
+  border-radius: 4px;
+  box-shadow: 0 4px 14px rgba(21, 27, 23, 0.05);
   min-width: 0;
   max-width: 100%;
 }
 
 .parchment-sheet {
-  background-color: var(--parchment);
-  border: 1px solid var(--hairline-strong);
+  background-color: var(--surface-tint);
+  border: 1px solid var(--hairline);
+  border-radius: 4px;
   min-width: 0;
   max-width: 100%;
 }
 
-/* Custom subtle scrollbars for horizontal chip strips */
+/* 가로 스크롤 탭 스트립용 스크롤바 숨김 */
 .no-scrollbar::-webkit-scrollbar {
   display: none;
 }

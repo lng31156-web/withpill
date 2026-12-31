@@ -385,6 +385,10 @@ export function genRankQuestionUrl(slug: string, language: 'ko' | 'en' | 'ja' = 
   return `https://www.genrank.com/${genRankLocaleSegment(language)}/q/${encodeURIComponent(slug)}`;
 }
 
+export function genRankEntityUrl(slug: string, language: 'ko' | 'en' | 'ja' = 'ko'): string {
+  return `https://www.genrank.com/${genRankLocaleSegment(language)}/e/${encodeURIComponent(slug)}`;
+}
+
 export function genRankHomeUrl(language: 'ko' | 'en' | 'ja' = 'ko'): string {
   return `https://www.genrank.com/${genRankLocaleSegment(language)}`;
 }

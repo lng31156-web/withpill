@@ -13,6 +13,7 @@ import {
 import { PRESCRIPTION_MEDS } from '@/lib/dur-rules';
 import {
   genRankCategoryUrl,
+  genRankEntityUrl,
   type CategoryAuditBundle,
   type GenRankRankedBrand,
 } from '@/lib/withpill-types';
@@ -315,11 +316,11 @@ export default function CabinetProductPicker({
                               </div>
                             </button>
                             <a
-                              href={genRankCategoryUrl(item.categoryKey)}
+                              href={genRankEntityUrl(item.slug)}
                               target="_blank"
                               rel="noopener noreferrer"
                               className="shrink-0 text-[10.5px] font-semibold text-[var(--ink-subtle)] hover:text-[var(--ink)]"
-                              title="GenRank.com 원문 보기"
+                              title={`${item.name} GenRank 브랜드 원문 보기`}
                             >
                               <ExternalLink className="h-3.5 w-3.5" />
                             </a>
@@ -378,11 +379,11 @@ export default function CabinetProductPicker({
                             <span className="truncate font-semibold text-[var(--ink)]">{item.name}</span>
                           </button>
                           <a
-                            href={genRankCategoryUrl(item.categoryKey)}
+                            href={genRankEntityUrl(item.slug)}
                             target="_blank"
                             rel="noopener noreferrer"
                             className="shrink-0 text-[var(--ink-subtle)] hover:text-[var(--ink)]"
-                            aria-label={`${item.name} GenRank 원문`}
+                            aria-label={`${item.name} GenRank 브랜드 원문`}
                           >
                             <ExternalLink className="h-3 w-3" />
                           </a>

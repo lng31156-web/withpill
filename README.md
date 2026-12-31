@@ -53,16 +53,16 @@ npm run typecheck && npm run build && npm start
 
 ---
 
-## 4. 안정성 · 모듈 구조 · 디자인 시스템 & 실화면 검증
+## 4. 안정성 · 모듈 구조 · 약국 조제 약봉투 디자인 시스템 (`app/globals.css`)
 
 - **진입부 및 전 구간 API 상태 처리 (`app/page.tsx`, `components/ApiStateBanner.tsx`)**: 메인 진입부(`app/page.tsx`), 주간 회차 확인(`WithPillWorkbench.tsx`), 충돌 판독(`ConflictVerdictCard.tsx`), 검색(`CabinetProductPicker.tsx`), 증상 판독(`SymptomBriefPanel.tsx`), 처방전 OCR·식약처 조회(`PrescriptionScannerCard.tsx`) 전 구간에서 **빈 결과(`empty`) · 1.5초 초과 느린 응답(`slow`) · API 오류(`error` + 재시도 버튼)**를 화면에 명시적으로 표시합니다.
-- **데이터별 GenRank 원문 링크 직결**: 첫 화면의 약품별 시간표(`ClockScheduleCard.tsx`), 충돌 판독 카드(`ConflictVerdictCard.tsx`), AI 6곳 안전 성적표(`AiSafetyReportCard.tsx`)의 모든 수치·제품 옆에 해당 **GenRank 카테고리(`/ko-kr/c/...`) · 질문 원문(`/ko-kr/q/...`) · 측정 주(`2026-12-27`)**를 직접 연결했습니다.
-- **약국 처방지 디자인 시스템 (`app/globals.css`)**: 웜 처방지(`#ECE8DE`) · 순백 카드(`#FFFFFF`) · 잉크(`#171916`) · 버밀리온 금기(`#B92B19`) · 오커 간격(`#9A5B0B`) · 약국 그린(`#1A6349`), `Pretendard Variable` + `IBM Plex Mono (tabular-nums)`, 폴더형 4탭 전환 및 `360px`/`390px`/`1440px` 가로 넘침 **0px** Playwright 실화면 검증 완료.
+- **데이터별 GenRank 원문 3종(`/e/` · `/c/` · `/q/`) 직결**: 첫 화면의 약봉투 4칸 복용표(`ClockScheduleCard.tsx`), 1px 헤어라인 병용 검수 내역(`ConflictVerdictCard.tsx`), 절취선 아래 AI 6곳 안전 성적표(`AiSafetyReportCard.tsx`), 180종 카탈로그(`CabinetProductPicker.tsx`)의 모든 제품·수치 옆에 해당 **브랜드(`/ko-kr/e/{slug}`) · 분야(`/ko-kr/c/{key}`) · 질문(`/ko-kr/q/{slug}`) 원문과 측정 주(`2026-12-27`)**를 직접 연결했습니다.
+- **약국 조제 약봉투 디자인 시스템 (`app/globals.css`)**: 둥근 카드 그리드 대신 한국 약국 조제 봉투의 읽기 순서(상단 녹·적 띠 `.rx-envelope::before` → 기울어진 약사 검수 도장 `.rx-stamp` → `[아침·점심·저녁·취침]` 4칸 복용표 → 1px 잉크 헤어라인 목록 `.rx-rule-list` → 점선 절취선 `.rx-tear` 아래 AI 6곳 성적표)를 그대로 구현했습니다. 웜 데스크(`#EBE6DA`) · 조제 봉투(`#FFFFFF`) · 잉크(`#151B17`) · 약국 그린(`#155E42`) · 버밀리온 금기(`#B92B19`), `Pretendard Variable` + `IBM Plex Mono (tabular-nums)`, 전 주요 버튼 `44px+` 터치 영역, `320px`/`360px`/`390px`/`1440px` 가로 넘침 **0px** 실화면 검증 완료.
 - **검색 노출(SSR · 페이지별 OG)**: `/` (`?meds=` 동적 메타 포함), `/audit`, `/pair/[slug]`, `/category/[key]`, `/question/[slug]`, `/brand/[slug]` 전 라우트 SSR + `generateMetadata` + 라우트별 `opengraph-image.tsx` + `sitemap.xml` + `robots.txt`.
 
-| 데스크톱 4탭 메인 · 24시간 시계 · 원문 링크 | 내 약 기준 AI 6곳 안전 성적표 (`A~F`) | 모바일 (`390px`, `360px` 가로 넘침 0px) |
+| 데스크톱 약국 조제 약봉투 · 4칸 복용표 · 원문 3종 | 절취선 아래 AI 6곳 안전 성적표 (`A~F`) | 모바일 (`390px`, `320px` 가로 넘침 0px) |
 | :---: | :---: | :---: |
-| ![데스크톱 메인](docs/screenshots/desktop-home.png) | ![AI 6곳 안전 성적표](docs/screenshots/ai-report-card.png) | ![모바일 화면](docs/screenshots/mobile-home.png) |
+| ![데스크톱 조제 약봉투](docs/screenshots/desktop-home.png) | ![AI 6곳 안전 성적표](docs/screenshots/ai-report-card.png) | ![모바일 조제 약봉투](docs/screenshots/mobile-home.png) |
 
 ---
 
