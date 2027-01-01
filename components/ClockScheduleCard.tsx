@@ -114,12 +114,14 @@ export function PillBagSlotGrid({
               ['dinnerHour', '저녁'],
             ] as const
           ).map(([field, label]) => (
-            <label key={field} className="flex items-center justify-between gap-2">
+            <label key={field} htmlFor={`rhythm-${field}`} className="flex items-center justify-between gap-2">
               <span className="font-semibold text-[var(--ink-muted)]">{label}</span>
               <select
+                id={`rhythm-${field}`}
+                aria-label={`${label} 시각`}
                 value={rhythm[field]}
                 onChange={(e) => onChangeRhythm(field, Number(e.target.value))}
-                className="font-mono-num min-h-[36px] rounded-[3px] border border-[var(--ink)] bg-white px-2 py-0.5 font-semibold text-[var(--ink)] cursor-pointer"
+                className="font-mono-num min-h-[40px] rounded-[3px] border border-[var(--ink)] bg-white px-2 py-0.5 font-semibold text-[var(--ink)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--pharmacy)] cursor-pointer"
               >
                 {Array.from({ length: 24 }, (_, h) => (
                   <option key={h} value={h}>
@@ -197,27 +199,27 @@ export function PillBagSlotGrid({
                             </span>
                           </button>
 
-                          <div className="flex shrink-0 items-center gap-0.5">
+                          <div className="flex shrink-0 items-center gap-1">
                             <button
                               type="button"
                               onClick={() => onAdjustHour(entry.id, -1)}
-                              className="inline-flex h-7 w-7 items-center justify-center rounded-[2px] border border-[var(--hairline-strong)] bg-white text-[var(--ink)] hover:bg-[var(--parchment)] cursor-pointer"
+                              className="inline-flex h-9 w-9 sm:h-8 sm:w-8 items-center justify-center rounded-[2px] border border-[var(--hairline-strong)] bg-white text-[var(--ink)] hover:bg-[var(--parchment)] cursor-pointer"
                               aria-label={`${entry.shortLabel} 1시간 앞당기기`}
                             >
-                              <Minus className="h-3 w-3" />
+                              <Minus className="h-3.5 w-3.5" />
                             </button>
                             <button
                               type="button"
                               onClick={() => onAdjustHour(entry.id, 1)}
-                              className="inline-flex h-7 w-7 items-center justify-center rounded-[2px] border border-[var(--hairline-strong)] bg-white text-[var(--ink)] hover:bg-[var(--parchment)] cursor-pointer"
+                              className="inline-flex h-9 w-9 sm:h-8 sm:w-8 items-center justify-center rounded-[2px] border border-[var(--hairline-strong)] bg-white text-[var(--ink)] hover:bg-[var(--parchment)] cursor-pointer"
                               aria-label={`${entry.shortLabel} 1시간 늦추기`}
                             >
-                              <Plus className="h-3 w-3" />
+                              <Plus className="h-3.5 w-3.5" />
                             </button>
                             <button
                               type="button"
                               onClick={() => onRemoveEntry(entry)}
-                              className="inline-flex h-7 w-6 items-center justify-center text-[var(--ink-subtle)] hover:text-[var(--vermilion)] cursor-pointer"
+                              className="inline-flex h-9 w-8 sm:h-8 sm:w-7 items-center justify-center text-[var(--ink-subtle)] hover:text-[var(--vermilion)] cursor-pointer"
                               aria-label={`${entry.label} 제거`}
                             >
                               <X className="h-3.5 w-3.5" />
@@ -237,7 +239,7 @@ export function PillBagSlotGrid({
                                   className="font-mono-num inline-flex items-center gap-0.5 font-semibold text-[var(--pharmacy)] underline underline-offset-2"
                                   title={`GenRank.com ${brandItem.name} 브랜드 원문`}
                                 >
-                                  GenRank #{brandItem.rank}
+                                  GenRank #{brandItem.rank} 원문
                                   <ExternalLink className="h-2.5 w-2.5" />
                                 </a>
                                 <a
@@ -246,7 +248,7 @@ export function PillBagSlotGrid({
                                   rel="noopener noreferrer"
                                   className="text-[var(--ink-subtle)] hover:text-[var(--ink)] hover:underline"
                                 >
-                                  분야 ({liveWeek.slice(5)})
+                                  분야 원문 ({liveWeek.slice(5)})
                                 </a>
                                 <Link
                                   href={`/brand/${encodeURIComponent(brandItem.slug)}`}
@@ -349,17 +351,17 @@ export default function ClockScheduleCard({
           type="button"
           onClick={onAutoSpace}
           disabled={entries.length < 2}
-          className="inline-flex min-h-[44px] w-full items-center justify-center gap-1.5 rounded-[4px] bg-[var(--ink)] px-3 py-2 text-[13px] font-bold text-white hover:bg-black disabled:opacity-40 cursor-pointer"
+          className="inline-flex min-h-[44px] w-full items-center justify-center gap-1.5 rounded-[4px] bg-[var(--ink)] px-3 py-2 text-[13px] font-bold text-white hover:bg-[var(--ink-strong)] active:scale-[0.99] transition-transform duration-200 ease-[cubic-bezier(0.16,1,0.3,1)] disabled:opacity-40 cursor-pointer"
         >
-          <Sparkles className="h-3.5 w-3.5 text-[#86efac]" />
-          안전 시간표로 자동 띄우기
+          <Sparkles className="h-3.5 w-3.5 text-[var(--accent-mint)]" />
+          안전 간격으로 재배치
         </button>
 
-        <div className="grid grid-cols-3 gap-1.5">
+        <div className="grid grid-cols-1 gap-1.5 sm:grid-cols-[1.15fr_1fr_1fr]">
           <button
             type="button"
             onClick={onOpenPicker}
-            className="inline-flex min-h-[44px] items-center justify-center gap-1 rounded-[4px] border-[1.5px] border-[var(--pharmacy)] bg-[var(--pharmacy-soft)] px-2 py-2 text-[12px] font-bold text-[var(--pharmacy)] hover:bg-[#dceee4] cursor-pointer"
+            className="inline-flex min-h-[44px] items-center justify-center gap-1 rounded-[4px] border-[1.5px] border-[var(--pharmacy)] bg-[var(--pharmacy-soft)] px-2 py-2 text-[12px] font-bold text-[var(--pharmacy)] hover:bg-[var(--pharmacy-soft)] cursor-pointer"
           >
             <Plus className="h-3.5 w-3.5" />
             약 추가
@@ -368,7 +370,7 @@ export default function ClockScheduleCard({
             type="button"
             onClick={onDownloadIcs}
             disabled={entries.length === 0}
-            className="inline-flex min-h-[44px] items-center justify-center gap-1 rounded-[4px] border-[1.5px] border-[var(--ink)] bg-white px-2 py-2 text-[12px] font-bold text-[var(--ink)] hover:bg-[var(--surface-tint)] disabled:opacity-40 cursor-pointer"
+            className="inline-flex min-h-[44px] items-center justify-center gap-1 rounded-[4px] border-[1.5px] border-[var(--ink)] bg-white px-2 py-2 text-[12px] font-bold text-[var(--ink)] hover:bg-[var(--surface-tint)] disabled:opacity-40 transition-colors cursor-pointer"
           >
             <CalendarPlus className="h-3.5 w-3.5 text-[var(--pharmacy)]" />
             알람 .ics
@@ -377,7 +379,7 @@ export default function ClockScheduleCard({
             type="button"
             onClick={onDownloadCardPng}
             disabled={entries.length === 0}
-            className="inline-flex min-h-[44px] items-center justify-center gap-1 rounded-[4px] border-[1.5px] border-[var(--ink)] bg-white px-2 py-2 text-[12px] font-bold text-[var(--ink)] hover:bg-[var(--surface-tint)] disabled:opacity-40 cursor-pointer"
+            className="inline-flex min-h-[44px] items-center justify-center gap-1 rounded-[4px] border-[1.5px] border-[var(--ink)] bg-white px-2 py-2 text-[12px] font-bold text-[var(--ink)] hover:bg-[var(--surface-tint)] disabled:opacity-40 transition-colors cursor-pointer"
           >
             <Download className="h-3.5 w-3.5" />
             카드 .png

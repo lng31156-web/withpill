@@ -153,7 +153,7 @@ export default function SymptomBriefPanel({
             <button
               type="button"
               onClick={onOpenPrescriptionScan}
-              className="inline-flex items-center gap-1 rounded-md border border-[#b9dbc9] bg-[var(--pharmacy-soft)] px-2.5 py-1 text-[11.5px] font-semibold text-[var(--pharmacy)] hover:bg-[#dfeee6] cursor-pointer"
+              className="inline-flex items-center gap-1 rounded-md border border-[var(--pharmacy-border)] bg-[var(--pharmacy-soft)] px-2.5 py-1 text-[11.5px] font-semibold text-[var(--pharmacy)] hover:bg-[var(--pharmacy-soft)] cursor-pointer"
             >
               <Camera className="h-3.5 w-3.5" strokeWidth={1.9} />
               처방전 사진 적용
@@ -197,26 +197,30 @@ export default function SymptomBriefPanel({
             </span>
           ))
         ) : (
-          <span className="rounded border border-[#b9dbc9] bg-[var(--pharmacy-soft)] px-2 py-0.5 font-semibold text-[var(--pharmacy)]">
+          <span className="rounded border border-[var(--pharmacy-border)] bg-[var(--pharmacy-soft)] px-2 py-0.5 font-semibold text-[var(--pharmacy)]">
             없음 (상비약·음주·성분 중복만 점검)
           </span>
         )}
       </div>
 
       <form onSubmit={handleSubmit} className="mt-3 flex flex-col gap-2 sm:flex-row">
+        <label htmlFor="symptom-brief-input" className="sr-only">
+          증상 및 복용 중인 약 입력
+        </label>
         <input
+          id="symptom-brief-input"
           type="text"
           value={symptomInput}
           onChange={(e) => setSymptomInput(e.target.value)}
           placeholder="예: 혈압약 먹는데 코가 막히고 두통이 심해요 / 어제 술 마셨는데 머리가 아파요"
           maxLength={400}
-          className="min-w-0 flex-1 rounded-lg border border-[var(--hairline-strong)] bg-[var(--paper)] px-3.5 py-2.5 text-[13.5px] text-[var(--ink)] placeholder:text-[var(--ink-subtle)] focus:border-[var(--ink)] focus:bg-white focus:outline-none"
+          className="min-w-0 min-h-[44px] flex-1 rounded-lg border border-[var(--hairline-strong)] bg-[var(--paper)] px-3.5 py-2.5 text-[13.5px] text-[var(--ink)] placeholder:text-[var(--ink-subtle)] focus:border-[var(--ink)] focus:bg-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--pharmacy)] focus-visible:ring-offset-1"
           aria-label="증상 및 복용 중인 약 입력"
         />
         <button
           type="submit"
           disabled={loading}
-          className="inline-flex shrink-0 items-center justify-center gap-1.5 rounded-lg bg-[var(--ink)] px-4 py-2.5 text-[13px] font-semibold text-white hover:bg-black disabled:opacity-50 cursor-pointer"
+          className="inline-flex min-h-[44px] shrink-0 items-center justify-center gap-1.5 rounded-lg bg-[var(--ink)] px-4 py-2.5 text-[13px] font-semibold text-white hover:bg-[var(--ink-strong)] active:scale-[0.99] transition-transform duration-200 ease-[cubic-bezier(0.16,1,0.3,1)] disabled:opacity-50 cursor-pointer"
         >
           {loading ? <Loader2 className="h-4 w-4 animate-spin" /> : <Send className="h-3.5 w-3.5" />}
           {loading ? '판독 중' : '상담표 만들기'}
@@ -319,7 +323,7 @@ export default function SymptomBriefPanel({
 
           {brief.redFlags.length === 0 && totalCandidates > 0 && (
             <div className="grid gap-3 md:grid-cols-2">
-              <div className="min-w-0 rounded-lg border border-[#e4b6ae] bg-[var(--vermilion-soft)]/50 p-3.5">
+              <div className="min-w-0 rounded-lg border border-[var(--vermilion-border)] bg-[var(--vermilion-soft)]/50 p-3.5">
                 <div className="flex items-center gap-1.5 text-[13px] font-bold text-[var(--vermilion)]">
                   <ShieldAlert className="h-4 w-4" strokeWidth={2} />
                   피하기 · 주의 ({brief.rejectList.length + brief.cautionList.length})
@@ -384,7 +388,7 @@ export default function SymptomBriefPanel({
                 )}
               </div>
 
-              <div className="min-w-0 rounded-lg border border-[#b9dbc9] bg-[var(--pharmacy-soft)]/55 p-3.5">
+              <div className="min-w-0 rounded-lg border border-[var(--pharmacy-border)] bg-[var(--pharmacy-soft)]/55 p-3.5">
                 <div className="flex items-center gap-1.5 text-[13px] font-bold text-[var(--pharmacy)]">
                   <ShieldCheck className="h-4 w-4" strokeWidth={2} />
                   우선 문의 후보 ({brief.safeList.length})

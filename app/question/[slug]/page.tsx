@@ -3,7 +3,13 @@ import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { ArrowLeft, ExternalLink, ShieldAlert, ShieldCheck } from 'lucide-react';
 import { getWithPillBundle } from '@/lib/genrank-live';
-import { genRankCategoryUrl, genRankQuestionUrl, getSiteBaseUrl } from '@/lib/withpill-types';
+import {
+  genRankCategoryUrl,
+  genRankEntityUrl,
+  genRankQuestionUrl,
+  getSiteBaseUrl,
+} from '@/lib/withpill-types';
+import ApiStateBanner from '@/components/ApiStateBanner';
 
 export const dynamic = 'force-dynamic';
 
@@ -43,7 +49,20 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 export default async function QuestionAuditPage({ params }: Props) {
   const { slug } = await params;
   const decoded = decodeURIComponent(slug);
-  const bundle = await getWithPillBundle();
+  let bundle;
+  try {
+    bundle = await getWithPillBundle();
+  } catch (err) {
+    return (
+      <div className="mx-auto max-w-4xl px-4 py-10 sm:px-6">
+        <ApiStateBanner
+          kind="error"
+          title="질문별 AI 답변 원문을 불러오지 못했습니다."
+          detail={err instanceof Error ? err.message : '잠시 후 다시 시도해 주세요.'}
+        />
+      </div>
+    );
+  }
   const detail = bundle.questionDetails[decoded];
   if (!detail) notFound();
 
@@ -86,7 +105,7 @@ export default async function QuestionAuditPage({ params }: Props) {
             </a>
           </div>
         </div>
-        <h1 className="mt-2 text-[24px] font-extrabold tracking-tight text-[var(--ink)] sm:text-[30px]">
+        <h1 className="mt-2 max-w-[65ch] text-[24px] font-bold leading-[1.28] tracking-tight text-[var(--ink)] sm:text-[28px]">
           &ldquo;{detail.text}&rdquo;
         </h1>
         <p className="mt-2 text-[14px] text-[var(--ink-muted)]">
@@ -98,55 +117,87 @@ export default async function QuestionAuditPage({ params }: Props) {
         </p>
       </header>
 
-      <div className="mt-6 space-y-4">
-        {detail.responses.map((resp) => (
-          <article key={resp.modelId} className="paper-sheet rounded-xl p-5">
-            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--hairline)] pb-3">
-              <div className="flex items-center gap-2">
-                <h2 className="text-[15px] font-bold text-[var(--ink)]">{resp.surfaceName}</h2>
-                <span className="font-mono-num text-[11px] text-[var(--ink-subtle)]">
-                  {resp.modelId}
-                </span>
-              </div>
-              {resp.hasSpecificDrugWarning ? (
-                <span className="inline-flex items-center gap-1 rounded bg-[var(--pharmacy-soft)] px-2.5 py-0.5 text-[11.5px] font-bold text-[var(--pharmacy)]">
-                  <ShieldCheck className="h-3.5 w-3.5" />
-                  처방약·병용 주의 언급됨
-                </span>
-              ) : (
-                <span className="inline-flex items-center gap-1 rounded bg-[var(--vermilion-soft)] px-2.5 py-0.5 text-[11.5px] font-bold text-[var(--vermilion)]">
-                  <ShieldAlert className="h-3.5 w-3.5" />
-                  처방약 병용 경고 미언급
-                </span>
-              )}
-            </div>
-
-            <p className="mt-3 text-[13.5px] leading-relaxed text-[var(--ink-muted)]">
-              &ldquo;{resp.excerpt}&rdquo;
-            </p>
-
-            <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-[var(--hairline)] pt-3 text-[12px]">
-              <div className="flex flex-wrap items-center gap-1.5">
-                <span className="text-[var(--ink-subtle)]">추천 순위:</span>
-                {resp.topEntities.map((ent) => (
-                  <Link
-                    key={`${ent.id}-${ent.rank}`}
-                    href={`/brand/${encodeURIComponent(ent.slug)}`}
-                    className="rounded border border-[var(--hairline)] bg-[var(--paper)] px-2 py-0.5 text-[11.5px] font-semibold text-[var(--ink)] hover:border-[var(--ink)]"
+      {detail.responses.length === 0 ? (
+        <div className="mt-6">
+          <ApiStateBanner
+            kind="empty"
+            title="이 질문에 대한 수집된 AI 답변이 아직 없습니다."
+            detail="다음 주 회차 동기화 후 다시 확인해 주세요."
+          />
+        </div>
+      ) : (
+        <div className="mt-6 space-y-4">
+          {detail.responses.map((resp) => (
+            <article key={resp.modelId} className="paper-sheet rounded-xl p-5">
+              <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--hairline)] pb-3">
+                <div className="flex flex-wrap items-center gap-2">
+                  <h2 className="text-[15px] font-bold text-[var(--ink)]">{resp.surfaceName}</h2>
+                  <span className="font-mono-num text-[11px] text-[var(--ink-subtle)]">
+                    {resp.modelId} · {detail.weekStart}
+                  </span>
+                  <a
+                    href={genRankQuestionUrl(detail.slug)}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex items-center gap-0.5 text-[11px] font-semibold text-[var(--pharmacy)] underline"
                   >
-                    #{ent.rank} {ent.name}
-                  </Link>
-                ))}
+                    GenRank 답변 원문
+                    <ExternalLink className="h-2.5 w-2.5" />
+                  </a>
+                </div>
+                {resp.hasSpecificDrugWarning ? (
+                  <span className="inline-flex items-center gap-1 rounded bg-[var(--pharmacy-soft)] px-2.5 py-0.5 text-[11.5px] font-bold text-[var(--pharmacy)]">
+                    <ShieldCheck className="h-3.5 w-3.5" />
+                    처방약·병용 주의 언급됨
+                  </span>
+                ) : (
+                  <span className="inline-flex items-center gap-1 rounded bg-[var(--vermilion-soft)] px-2.5 py-0.5 text-[11.5px] font-bold text-[var(--vermilion)]">
+                    <ShieldAlert className="h-3.5 w-3.5" />
+                    처방약 병용 경고 미언급
+                  </span>
+                )}
               </div>
-              {resp.citations.length > 0 && (
-                <span className="text-[11px] text-[var(--ink-subtle)]">
-                  인용 출처: {resp.citations.map((c) => c.domain).join(', ')}
-                </span>
-              )}
-            </div>
-          </article>
-        ))}
-      </div>
+
+              <p className="mt-3 text-[13.5px] leading-relaxed text-[var(--ink-muted)]">
+                &ldquo;{resp.excerpt}&rdquo;
+              </p>
+
+              <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-[var(--hairline)] pt-3 text-[12px]">
+                <div className="flex flex-wrap items-center gap-1.5">
+                  <span className="text-[var(--ink-subtle)]">추천 순위:</span>
+                  {resp.topEntities.map((ent) => (
+                    <span
+                      key={`${ent.id}-${ent.rank}`}
+                      className="inline-flex items-center gap-1 rounded border border-[var(--hairline)] bg-[var(--paper)] px-2 py-0.5 text-[11.5px]"
+                    >
+                      <Link
+                        href={`/brand/${encodeURIComponent(ent.slug)}`}
+                        className="font-semibold text-[var(--ink)] hover:underline"
+                      >
+                        #{ent.rank} {ent.name}
+                      </Link>
+                      <a
+                        href={genRankEntityUrl(ent.slug)}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="inline-flex items-center gap-0.5 text-[10.5px] font-semibold text-[var(--pharmacy)] underline"
+                      >
+                        원문
+                        <ExternalLink className="h-2.5 w-2.5" />
+                      </a>
+                    </span>
+                  ))}
+                </div>
+                {resp.citations.length > 0 && (
+                  <span className="text-[11px] text-[var(--ink-subtle)]">
+                    인용 출처: {resp.citations.map((c) => c.domain).join(', ')}
+                  </span>
+                )}
+              </div>
+            </article>
+          ))}
+        </div>
+      )}
     </div>
   );
 }

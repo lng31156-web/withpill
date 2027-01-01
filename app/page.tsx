@@ -1,3 +1,4 @@
+import { Suspense } from 'react';
 import type { Metadata } from 'next';
 import { PRESCRIPTION_MEDS } from '@/lib/dur-rules';
 import { getFreshnessMetadata, getWithPillBundle } from '@/lib/genrank-live';
@@ -24,14 +25,14 @@ export async function generateMetadata({ searchParams }: HomePageProps): Promise
 
   if (medIds.length === 0) {
     return {
-      title: '같이 삼키면 (WithPill) — AI 추천 약·영양제 24시간 복약 충돌 시계',
+      title: '같이 삼키면 (WithPill) — 처방약 조제 약봉투 검수표 & 24시간 복약 충돌 시계',
       description:
-        '건강 AI 답변 72.5%가 처방약 병용 경고를 빠뜨립니다. 처방전 비공개 OCR·내 약 기준 AI 6곳 안전 성적표·24시간 복약 충돌 시계를 3초 만에 확인하세요.',
+        '건강 AI 답변 72.5%가 처방약 병용 경고를 빠뜨립니다. 처방전 비공개 촬영·식약처 DUR 기준 4칸 약봉투 복용표·금기 약품 1탭 교체·24시간 복약 시계와 매일 알람(.ics)을 3초 만에 만드세요.',
       alternates: { canonical: baseUrl },
       openGraph: {
-        title: '같이 삼키면 (WithPill) — AI 추천 약·영양제 24시간 복약 충돌 시계',
+        title: '같이 삼키면 (WithPill) — 처방약 조제 약봉투 검수표 & 24시간 복약 충돌 시계',
         description:
-          '처방약과 AI 추천 상비약·영양제의 병용 금기를 24시간 복약 시계와 AI 6곳 안전 성적표로 점검하세요.',
+          '처방약과 AI 추천 상비약·영양제의 병용 금기를 약국 조제 약봉투 4칸 복용표와 24시간 시계·매일 알람(.ics)으로 바로 정리하세요.',
         url: baseUrl,
         images: [{ url: `${baseUrl}/opengraph-image`, width: 1200, height: 630 }],
       },
@@ -46,8 +47,8 @@ export async function generateMetadata({ searchParams }: HomePageProps): Promise
     .map((id) => PRESCRIPTION_MEDS.find((m) => m.id === id)?.name.split(' (')[0])
     .filter((x): x is string => Boolean(x));
   const medSummary = medLabels.length > 0 ? medLabels.join('·') : '선택 처방약';
-  const title = `${medSummary} 복용자 24시간 복약 시계 & AI 6곳 안전 성적표 — 같이 삼키면`;
-  const description = `${medSummary} 복용 시 AI 추천 상비약·영양제 병용 금기, 안전 복용 간격, AI 6곳 경고 누락 성적표를 바로 확인하세요.`;
+  const title = `${medSummary} 복용자 조제 약봉투 검수표 & 24시간 복약 시계 — 같이 삼키면`;
+  const description = `${medSummary} 복용 시 AI 추천 상비약·영양제 병용 금기, 4칸 약봉투 복용 간격, AI 6곳 경고 누락 근거를 바로 확인하세요.`;
 
   return {
     title,
@@ -67,7 +68,25 @@ export async function generateMetadata({ searchParams }: HomePageProps): Promise
   };
 }
 
-export default async function HomePage({ searchParams }: HomePageProps) {
+export default function HomePage({ searchParams }: HomePageProps) {
+  return (
+    <Suspense
+      fallback={
+        <div className="mx-auto max-w-6xl px-4 py-8 sm:px-6">
+          <ApiStateBanner
+            kind="slow"
+            title="GenRank 최신 회차 데이터와 복약 충돌 기준을 불러오는 중입니다."
+            detail="응답이 지연될 경우 잠시 후 동기화된 최신 회차 스냅샷으로 자동 표시됩니다."
+          />
+        </div>
+      }
+    >
+      <HomePageContent searchParams={searchParams} />
+    </Suspense>
+  );
+}
+
+async function HomePageContent({ searchParams }: HomePageProps) {
   const params = await searchParams;
   const callerKey = await readSessionGenRankKey();
 

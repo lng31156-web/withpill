@@ -68,23 +68,6 @@ export default function PrescriptionScannerCard({
   );
   const cameraInputRef = useRef<HTMLInputElement | null>(null);
   const galleryInputRef = useRef<HTMLInputElement | null>(null);
-  const serverVisionRef = useRef<boolean | null>(null);
-
-  async function checkServerVisionAvailable(): Promise<boolean> {
-    if (serverVisionRef.current !== null) return serverVisionRef.current;
-    try {
-      const res = await fetch('/api/withpill/scan');
-      if (res.ok) {
-        const json = (await res.json()) as { serverVisionAvailable?: boolean };
-        serverVisionRef.current = Boolean(json.serverVisionAvailable);
-        return serverVisionRef.current;
-      }
-    } catch {
-      // default to on-device OCR
-    }
-    serverVisionRef.current = false;
-    return false;
-  }
 
   async function fetchLiveMfdsForUnmatched(candidates: string[], hadCoreMatch: boolean) {
     if (candidates.length === 0) return;
@@ -180,26 +163,7 @@ export default function PrescriptionScannerCard({
         return prepared.previewUrl;
       });
 
-      const hasVision = await checkServerVisionAvailable();
-      if (hasVision) {
-        setScanProgress({ pct: 45, stage: '처방전 이미지 AI 비전 판독 중…' });
-        const fd = new FormData();
-        fd.append('image', prepared.blob, file.name || 'prescription.png');
-        const res = await fetch('/api/withpill/scan', { method: 'POST', body: fd });
-        if (res.ok) {
-          const json = await res.json();
-          handleParsedPayload({
-            engine: 'camera_ocr',
-            extractedText: json.extractedText || '',
-            detectedMeds: json.detectedMeds || [],
-            detectedItems: json.detectedItems || [],
-            unmatchedDrugCandidates: json.unmatchedDrugCandidates || [],
-          });
-          return;
-        }
-      }
-
-      // 100% private on-device Korean OCR (photo never leaves the user's device)
+      // 100% private on-device Korean OCR (prescription photo NEVER leaves the user's device)
       const ocr = await runOnDeviceKoreanOcr(prepared.blob, (pct, stage) => {
         setScanProgress({ pct, stage });
       });
@@ -298,7 +262,7 @@ export default function PrescriptionScannerCard({
         <button
           type="button"
           onClick={onClose}
-          className="shrink-0 rounded p-1 text-[var(--ink-subtle)] hover:bg-[var(--parchment)] cursor-pointer"
+          className="inline-flex min-h-[40px] min-w-[40px] sm:min-h-[36px] sm:min-w-[36px] shrink-0 items-center justify-center rounded p-1.5 text-[var(--ink-subtle)] hover:bg-[var(--parchment)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--pharmacy)] cursor-pointer"
           aria-label="닫기"
         >
           <X className="h-4 w-4" />
@@ -322,7 +286,7 @@ export default function PrescriptionScannerCard({
         />
         <label
           htmlFor="rx-camera-capture"
-          className={`inline-flex items-center justify-center gap-1.5 rounded-lg bg-[var(--pharmacy)] px-3.5 py-2 text-[12.5px] font-semibold text-white hover:bg-[#144f3a] transition-colors ${
+          className={`inline-flex min-h-[44px] items-center justify-center gap-1.5 rounded-lg bg-[var(--pharmacy)] px-3.5 py-2 text-[12.5px] font-semibold text-white hover:bg-[var(--pharmacy-hover)] transition-colors ${
             scanLoading ? 'opacity-50 pointer-events-none' : 'cursor-pointer'
           }`}
         >
@@ -341,7 +305,7 @@ export default function PrescriptionScannerCard({
         />
         <label
           htmlFor="rx-gallery-upload"
-          className={`inline-flex items-center justify-center gap-1.5 rounded-lg border border-[var(--ink)] bg-white px-3.5 py-2 text-[12.5px] font-semibold text-[var(--ink)] hover:bg-[var(--parchment)] transition-colors ${
+          className={`inline-flex min-h-[44px] items-center justify-center gap-1.5 rounded-lg border border-[var(--ink)] bg-white px-3.5 py-2 text-[12.5px] font-semibold text-[var(--ink)] hover:bg-[var(--parchment)] transition-colors ${
             scanLoading ? 'opacity-50 pointer-events-none' : 'cursor-pointer'
           }`}
         >
@@ -352,7 +316,7 @@ export default function PrescriptionScannerCard({
         <button
           type="button"
           onClick={onSelectNoPrescription}
-          className="inline-flex items-center gap-1.5 rounded-lg border border-[var(--hairline-strong)] bg-[var(--paper)] px-3 py-2 text-[12px] font-semibold text-[var(--ink)] hover:border-[var(--ink)] hover:bg-white cursor-pointer"
+          className="inline-flex min-h-[44px] items-center gap-1.5 rounded-lg border border-[var(--hairline-strong)] bg-[var(--paper)] px-3 py-2 text-[12px] font-semibold text-[var(--ink)] hover:border-[var(--ink)] hover:bg-white cursor-pointer"
         >
           <CheckCircle2 className="h-3.5 w-3.5 text-[var(--pharmacy)]" />
           처방약 없음 · 바로 넘어가기
@@ -461,7 +425,7 @@ export default function PrescriptionScannerCard({
       )}
 
       {scanFeedback && scanFeedback.kind === 'ok' && (
-        <div className="mt-3 rounded-lg border border-[#b9dbc9] bg-[var(--pharmacy-soft)] p-3 text-[12.5px] text-[var(--ink)]">
+        <div className="mt-3 rounded-lg border border-[var(--pharmacy-border)] bg-[var(--pharmacy-soft)] p-3 text-[12.5px] text-[var(--ink)]">
           <div className="flex flex-wrap items-start justify-between gap-2">
             <p className="font-semibold">{scanFeedback.msg}</p>
             <button
@@ -488,7 +452,7 @@ export default function PrescriptionScannerCard({
                 {scanResult.detectedMeds.map((m) => (
                   <span
                     key={m.medId}
-                    className="inline-flex flex-wrap items-center gap-1.5 rounded-md border border-[#b9dbc9] bg-white px-2.5 py-1 text-[11.5px] text-[var(--ink)]"
+                    className="inline-flex flex-wrap items-center gap-1.5 rounded-md border border-[var(--pharmacy-border)] bg-white px-2.5 py-1 text-[11.5px] text-[var(--ink)]"
                   >
                     <span className="font-bold text-[var(--pharmacy)]">{m.matchedToken}</span>
                     <span className="text-[var(--ink-subtle)]">→</span>
@@ -546,7 +510,7 @@ export default function PrescriptionScannerCard({
             )}
 
           {mfdsCards.length > 0 && (
-            <div className="mt-3 space-y-2 border-t border-[#b9dbc9]/70 pt-2.5">
+            <div className="mt-3 space-y-2 border-t border-[var(--pharmacy-border)]/70 pt-2.5">
               <div className="flex flex-wrap items-center justify-between gap-1 text-[11px]">
                 <span className="font-bold text-[var(--pharmacy)]">
                   식약처 공공데이터 공식 허가 용법·용량 · DUR 품목정보
@@ -592,7 +556,7 @@ export default function PrescriptionScannerCard({
                         {record.durFlags.map((flag, idx) => (
                           <span
                             key={`${flag.type}-${idx}`}
-                            className="rounded border border-[#e4cfa8] bg-[var(--ochre-soft)] px-1.5 py-0.5 text-[var(--ochre)]"
+                            className="rounded border border-[var(--ochre-border)] bg-[var(--ochre-soft)] px-1.5 py-0.5 text-[var(--ochre)]"
                           >
                             DUR {flag.type}: {flag.detail}
                           </span>
@@ -632,17 +596,22 @@ export default function PrescriptionScannerCard({
         onSubmit={handleTextScan}
         className="mt-3 flex gap-2 border-t border-[var(--hairline)] pt-3"
       >
+        <label htmlFor="rx-text-paste" className="sr-only">
+          처방전 약품명 직접 입력
+        </label>
         <input
+          id="rx-text-paste"
           type="text"
           value={scanText}
           onChange={(e) => setScanText(e.target.value)}
           placeholder="약국 앱·문자 약품명 붙여넣기 (예: 노바스크정, 글루코파지, 타이레놀)"
-          className="min-w-0 flex-1 rounded-lg border border-[var(--hairline-strong)] bg-[var(--paper)] px-3 py-2 text-[12.5px] text-[var(--ink)] focus:border-[var(--ink)] focus:bg-white focus:outline-none"
+          aria-label="처방전 약품명 직접 입력"
+          className="min-w-0 flex-1 rounded-lg border border-[var(--hairline-strong)] bg-[var(--paper)] px-3 py-2 text-[12.5px] text-[var(--ink)] focus:border-[var(--ink)] focus:bg-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--pharmacy)] focus-visible:ring-offset-1"
         />
         <button
           type="submit"
           disabled={scanLoading || !scanText.trim()}
-          className="inline-flex shrink-0 items-center gap-1 rounded-lg bg-[var(--ink)] px-3.5 py-2 text-[12px] font-semibold text-white disabled:opacity-40 cursor-pointer"
+          className="inline-flex min-h-[40px] shrink-0 items-center gap-1 rounded-lg bg-[var(--ink)] px-3.5 py-2 text-[12px] font-semibold text-white hover:bg-[var(--ink-strong)] disabled:opacity-40 cursor-pointer"
         >
           {scanLoading && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
           바로 적용

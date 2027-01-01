@@ -40,7 +40,7 @@ export default function SiteFooter() {
 
           <div className="flex flex-wrap items-center gap-x-3.5 gap-y-1">
             <Link href="/audit" className="hover:underline">
-              AI 침묵률 감사
+              AI 경고 누락 감사
             </Link>
             <Link href="/category/products-health-otc" className="hover:underline">
               상비약

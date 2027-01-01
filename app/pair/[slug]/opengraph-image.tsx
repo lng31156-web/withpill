@@ -14,7 +14,7 @@ export default async function PairOgImage({ params }: { params: Promise<{ slug: 
   const bundle = await getWithPillBundle();
 
   const isDanger = !rule || rule.severity === 'DANGER' || rule.severity === 'DUPLICATE';
-  const badgeColor = isDanger ? '#B92B19' : '#9A5B0B';
+  const badgeColor = isDanger ? '#B42B1A' : '#94570B';
   const badgeText = !rule
     ? '병용 주의 점검'
     : rule.severity === 'DANGER'
@@ -34,7 +34,7 @@ export default async function PairOgImage({ params }: { params: Promise<{ slug: 
           display: 'flex',
           flexDirection: 'column',
           justifyContent: 'space-between',
-          backgroundColor: '#F6F3EB',
+          backgroundColor: '#F3F0E8',
           padding: '54px 64px',
           border: `16px solid ${badgeColor}`,
           fontFamily: 'sans-serif',
@@ -53,23 +53,23 @@ export default async function PairOgImage({ params }: { params: Promise<{ slug: 
           >
             {badgeText}
           </span>
-          <span style={{ fontSize: 20, color: '#4B5049' }}>
+          <span style={{ fontSize: 20, color: '#434D46' }}>
             식약처 DUR · GenRank {bundle.latestCompletedWeek}
           </span>
         </div>
 
         <div style={{ display: 'flex', flexDirection: 'column', gap: 18 }}>
-          <div style={{ display: 'flex', fontSize: 48, fontWeight: 800, color: '#171916', lineHeight: 1.2 }}>
+          <div style={{ display: 'flex', fontSize: 48, fontWeight: 800, color: '#141916', lineHeight: 1.25 }}>
             {rule ? rule.title : '처방약 · AI 추천 제품 병용 점검'}
           </div>
-          <div style={{ display: 'flex', fontSize: 26, color: '#4B5049', lineHeight: 1.4 }}>
+          <div style={{ display: 'flex', fontSize: 26, color: '#434D46', lineHeight: 1.5 }}>
             {rule ? rule.headline : '24시간 복약 충돌 시계로 안전한 복용 간격을 확인하세요.'}
           </div>
         </div>
 
-        <div style={{ display: 'flex', justifyContent: 'space-between', borderTop: '2px solid #DDD7C9', paddingTop: 20 }}>
-          <span style={{ fontSize: 22, fontWeight: 700, color: '#171916' }}>같이 삼키면 (withpill.cloud.run)</span>
-          <span style={{ fontSize: 20, color: '#6E736B' }}>출처: GenRank.com · 식약처 의약품안전나라</span>
+        <div style={{ display: 'flex', justifyContent: 'space-between', borderTop: '2px solid #DFD9CB', paddingTop: 20 }}>
+          <span style={{ fontSize: 22, fontWeight: 700, color: '#141916' }}>같이 삼키면 (withpill.cloud.run)</span>
+          <span style={{ fontSize: 20, color: '#4E5951' }}>출처: GenRank.com · 식약처 의약품안전나라</span>
         </div>
       </div>
     ),

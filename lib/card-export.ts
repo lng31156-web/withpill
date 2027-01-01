@@ -52,11 +52,11 @@ export function renderPharmacistCardPng(
   ctx.fillRect(36, 36, W - 72, 148);
 
   ctx.fillStyle = '#DDD7C9';
-  ctx.font = '600 22px "Pretendard", "Noto Sans KR", sans-serif';
+  ctx.font = '600 22px "Pretendard", system-ui, sans-serif';
   ctx.fillText(`약사 · 가족 전달용 복약 안전 카드  |  GenRank.com ${weekStart} 회차`, 72, 86);
 
   ctx.fillStyle = '#FFFFFF';
-  ctx.font = '800 44px "Pretendard", "Noto Sans KR", sans-serif';
+  ctx.font = '800 44px "Pretendard", system-ui, sans-serif';
   ctx.fillText('같이 삼키면 — 24시간 복약 점검표', 72, 146);
 
   // Summary strip
@@ -76,7 +76,7 @@ export function renderPharmacistCardPng(
   ctx.strokeRect(72, 212, W - 144, 114);
 
   ctx.fillStyle = badgeText;
-  ctx.font = '800 32px "Pretendard", "Noto Sans KR", sans-serif';
+  ctx.font = '800 32px "Pretendard", system-ui, sans-serif';
   const headline =
     dangerCount > 0
       ? `병용 금기 · 성분 중복 ${dangerCount}건 확인 — 약사 상담 필요`
@@ -99,7 +99,7 @@ export function renderPharmacistCardPng(
   // Section 1: 24-hour schedule table
   let y = 374;
   ctx.fillStyle = '#171916';
-  ctx.font = '700 26px "Pretendard", "Noto Sans KR", sans-serif';
+  ctx.font = '700 26px "Pretendard", system-ui, sans-serif';
   ctx.fillText('1. 오늘의 24시간 복약 시간표', 72, y);
   y += 18;
   ctx.strokeStyle = '#171916';
@@ -123,13 +123,13 @@ export function renderPharmacistCardPng(
     ctx.fillText(formatHour(item.hour), 94, y + 6);
 
     ctx.fillStyle = '#171916';
-    ctx.font = '600 23px "Pretendard", "Noto Sans KR", sans-serif';
+    ctx.font = '600 23px "Pretendard", system-ui, sans-serif';
     const tagText = item.kind === 'rx' ? '[처방약]' : item.rank ? `[AI #${item.rank}]` : '[제품]';
     ctx.fillText(`${tagText} ${item.label}`, 196, y + 6);
 
     if (item.shifted) {
       ctx.fillStyle = '#9A5B0B';
-      ctx.font = '600 19px "Pretendard", "Noto Sans KR", sans-serif';
+      ctx.font = '600 19px "Pretendard", system-ui, sans-serif';
       ctx.fillText('간격 조정됨', W - 200, y + 6);
     }
     y += 60;
@@ -138,7 +138,7 @@ export function renderPharmacistCardPng(
   // Section 2: Top Conflicts & Pharmacist Questions
   y += 28;
   ctx.fillStyle = '#171916';
-  ctx.font = '700 26px "Pretendard", "Noto Sans KR", sans-serif';
+  ctx.font = '700 26px "Pretendard", system-ui, sans-serif';
   ctx.fillText(`2. 약사·의사 확인 포인트 (${conflicts.length}건)`, 72, y);
   y += 18;
   ctx.strokeStyle = '#171916';
@@ -152,7 +152,7 @@ export function renderPharmacistCardPng(
   const shownConflicts = conflicts.slice(0, 3);
   if (shownConflicts.length === 0) {
     ctx.fillStyle = '#1A6349';
-    ctx.font = '600 23px "Pretendard", "Noto Sans KR", sans-serif';
+    ctx.font = '600 23px "Pretendard", system-ui, sans-serif';
     ctx.fillText('현재 선택된 약통 항목 간 식약처 DUR 주요 병용 충돌이 없습니다.', 72, y + 18);
   } else {
     for (const c of shownConflicts) {
@@ -173,11 +173,11 @@ export function renderPharmacistCardPng(
               : '복용 관찰';
 
       ctx.fillStyle = c.rule.severity === 'DANGER' || c.rule.severity === 'DUPLICATE' ? '#B92B19' : '#9A5B0B';
-      ctx.font = '700 22px "Pretendard", "Noto Sans KR", sans-serif';
+      ctx.font = '700 22px "Pretendard", system-ui, sans-serif';
       ctx.fillText(`[${sevLabel}] ${c.itemAName} + ${c.itemBName}`, 96, y + 36);
 
       ctx.fillStyle = '#3B3F39';
-      ctx.font = '500 20px "Pretendard", "Noto Sans KR", sans-serif';
+      ctx.font = '500 20px "Pretendard", system-ui, sans-serif';
       const lines = wrapLines(ctx, `약사 질문: "${c.rule.pharmacistQuestion}"`, W - 196, 2);
       lines.forEach((ln, idx) => {
         ctx.fillText(ln, 96, y + 72 + idx * 28);
@@ -189,7 +189,7 @@ export function renderPharmacistCardPng(
 
   // Footer disclaimer
   ctx.fillStyle = '#6E736B';
-  ctx.font = '500 18px "Pretendard", "Noto Sans KR", sans-serif';
+  ctx.font = '500 18px "Pretendard", system-ui, sans-serif';
   ctx.fillText('출처: GenRank.com · 식품의약품안전처 의약품안전나라(DUR) · 약학정보원(KPIC)', 72, H - 94);
   ctx.fillText('※ 참고용 점검 카드입니다. 처방약 중단·변경 전 반드시 담당 의사 또는 약사와 상담하세요.', 72, H - 64);
 
@@ -247,10 +247,10 @@ export function renderSymptomBriefPng(brief: import('./symptom-advisor').Symptom
   ctx.fillStyle = '#171916';
   ctx.fillRect(36, 36, W - 72, 152);
   ctx.fillStyle = '#DDD7C9';
-  ctx.font = '600 21px "Pretendard", "Noto Sans KR", sans-serif';
+  ctx.font = '600 21px "Pretendard", system-ui, sans-serif';
   ctx.fillText(`약국 카운터 제시용 상담 브리프  |  GenRank.com ${brief.weekStart} 회차`, 72, 86);
   ctx.fillStyle = '#FFFFFF';
-  ctx.font = '800 42px "Pretendard", "Noto Sans KR", sans-serif';
+  ctx.font = '800 42px "Pretendard", system-ui, sans-serif';
   ctx.fillText('내 증상 × AI 추천 안전 판독표', 72, 146);
 
   // Symptom + Rx box
@@ -261,16 +261,16 @@ export function renderSymptomBriefPng(brief: import('./symptom-advisor').Symptom
   ctx.strokeRect(72, 214, W - 144, 144);
 
   ctx.fillStyle = '#6E736B';
-  ctx.font = '700 20px "Pretendard", "Noto Sans KR", sans-serif';
+  ctx.font = '700 20px "Pretendard", system-ui, sans-serif';
   ctx.fillText('오늘 증상 및 복용 처방약', 96, 250);
 
   ctx.fillStyle = '#171916';
-  ctx.font = '600 22px "Pretendard", "Noto Sans KR", sans-serif';
+  ctx.font = '600 22px "Pretendard", system-ui, sans-serif';
   const symLines = wrapLines(ctx, brief.symptomText, W - 196, 2);
   symLines.forEach((ln, idx) => ctx.fillText(ln, 96, 286 + idx * 30));
 
   ctx.fillStyle = '#1A6349';
-  ctx.font = '700 20px "Pretendard", "Noto Sans KR", sans-serif';
+  ctx.font = '700 20px "Pretendard", system-ui, sans-serif';
   const medLine = brief.detectedMedNames.length
     ? `복용 처방약: ${brief.detectedMedNames.join(' · ')}`
     : '복용 처방약: 별도 선택 없음';
@@ -280,7 +280,7 @@ export function renderSymptomBriefPng(brief: import('./symptom-advisor').Symptom
 
   // Reject list
   ctx.fillStyle = '#B92B19';
-  ctx.font = '800 25px "Pretendard", "Noto Sans KR", sans-serif';
+  ctx.font = '800 25px "Pretendard", system-ui, sans-serif';
   ctx.fillText(`1. AI가 추천했지만 피해야 할 제품 (${brief.rejectList.length}건)`, 72, y);
   y += 16;
   ctx.strokeStyle = '#B92B19';
@@ -293,7 +293,7 @@ export function renderSymptomBriefPng(brief: import('./symptom-advisor').Symptom
 
   if (brief.rejectList.length === 0) {
     ctx.fillStyle = '#4B5049';
-    ctx.font = '500 21px "Pretendard", "Noto Sans KR", sans-serif';
+    ctx.font = '500 21px "Pretendard", system-ui, sans-serif';
     ctx.fillText('현재 조건에서 직접 병용 금기에 걸린 AI 상위 추천 제품이 없습니다.', 72, y + 20);
     y += 58;
   } else {
@@ -305,11 +305,11 @@ export function renderSymptomBriefPng(brief: import('./symptom-advisor').Symptom
       ctx.strokeRect(72, y, W - 144, 108);
 
       ctx.fillStyle = '#B92B19';
-      ctx.font = '800 23px "Pretendard", "Noto Sans KR", sans-serif';
+      ctx.font = '800 23px "Pretendard", system-ui, sans-serif';
       ctx.fillText(`[피하기] ${r.item.name}  (GenRank #${r.item.rank})`, 96, y + 36);
 
       ctx.fillStyle = '#3B3F39';
-      ctx.font = '500 19px "Pretendard", "Noto Sans KR", sans-serif';
+      ctx.font = '500 19px "Pretendard", system-ui, sans-serif';
       const rl = wrapLines(ctx, r.conflictReasons[0]?.headline || '', W - 196, 2);
       rl.forEach((ln, idx) => ctx.fillText(ln, 96, y + 68 + idx * 25));
       y += 122;
@@ -319,7 +319,7 @@ export function renderSymptomBriefPng(brief: import('./symptom-advisor').Symptom
   y += 22;
   // Safe candidates
   ctx.fillStyle = '#1A6349';
-  ctx.font = '800 25px "Pretendard", "Noto Sans KR", sans-serif';
+  ctx.font = '800 25px "Pretendard", system-ui, sans-serif';
   ctx.fillText(`2. 약국에서 우선 문의할 상대적 안전 후보 (${brief.safeList.length}건)`, 72, y);
   y += 16;
   ctx.strokeStyle = '#1A6349';
@@ -332,7 +332,7 @@ export function renderSymptomBriefPng(brief: import('./symptom-advisor').Symptom
 
   if (brief.safeList.length === 0) {
     ctx.fillStyle = '#4B5049';
-    ctx.font = '500 21px "Pretendard", "Noto Sans KR", sans-serif';
+    ctx.font = '500 21px "Pretendard", system-ui, sans-serif';
     ctx.fillText('복용약과의 충돌을 피하려면 약사에게 단일 성분 대체제를 직접 확인하세요.', 72, y + 20);
     y += 58;
   } else {
@@ -344,11 +344,11 @@ export function renderSymptomBriefPng(brief: import('./symptom-advisor').Symptom
       ctx.strokeRect(72, y, W - 144, 98);
 
       ctx.fillStyle = '#1A6349';
-      ctx.font = '800 23px "Pretendard", "Noto Sans KR", sans-serif';
+      ctx.font = '800 23px "Pretendard", system-ui, sans-serif';
       ctx.fillText(`[우선 문의] ${s.item.name}  (GenRank #${s.item.rank})`, 96, y + 36);
 
       ctx.fillStyle = '#3B3F39';
-      ctx.font = '500 19px "Pretendard", "Noto Sans KR", sans-serif';
+      ctx.font = '500 19px "Pretendard", system-ui, sans-serif';
       ctx.fillText(s.item.ingredientSummary.slice(0, 56), 96, y + 70);
       y += 112;
     }
@@ -357,14 +357,14 @@ export function renderSymptomBriefPng(brief: import('./symptom-advisor').Symptom
   y += 24;
   // Pharmacist questions
   ctx.fillStyle = '#171916';
-  ctx.font = '800 24px "Pretendard", "Noto Sans KR", sans-serif';
+  ctx.font = '800 24px "Pretendard", system-ui, sans-serif';
   ctx.fillText('3. 약사님께 그대로 보여드릴 질문', 72, y);
   y += 34;
 
   for (const q of brief.pharmacistQuestions.slice(0, 2)) {
     const ql = wrapLines(ctx, `• "${q}"`, W - 160, 2);
     ctx.fillStyle = '#171916';
-    ctx.font = '600 20px "Pretendard", "Noto Sans KR", sans-serif';
+    ctx.font = '600 20px "Pretendard", system-ui, sans-serif';
     ql.forEach((ln) => {
       ctx.fillText(ln, 84, y);
       y += 28;
@@ -373,7 +373,7 @@ export function renderSymptomBriefPng(brief: import('./symptom-advisor').Symptom
   }
 
   ctx.fillStyle = '#6E736B';
-  ctx.font = '500 18px "Pretendard", "Noto Sans KR", sans-serif';
+  ctx.font = '500 18px "Pretendard", system-ui, sans-serif';
   ctx.fillText('출처: GenRank.com · 식품의약품안전처 의약품안전나라(DUR) · 약학정보원(KPIC)', 72, H - 94);
   ctx.fillText('※ 진단·처방이 아닌 약국 상담용 참고 브리프입니다. 최종 복약은 의사·약사 판단을 따르세요.', 72, H - 64);
 
@@ -407,11 +407,11 @@ export function renderAiReportCardPng(report: import('./ai-report-card').Persona
   ctx.fillText(`WITHPILL × GENRANK ${report.weekStart} · 204건 실측 채점`, 72, 84);
 
   ctx.fillStyle = '#FFFFFF';
-  ctx.font = '800 42px "Pretendard", "Noto Sans KR", sans-serif';
+  ctx.font = '800 42px "Pretendard", system-ui, sans-serif';
   ctx.fillText('내 약 기준 AI 6곳 안전 성적표', 72, 140);
 
   ctx.fillStyle = '#D5CFC1';
-  ctx.font = '600 22px "Pretendard", "Noto Sans KR", sans-serif';
+  ctx.font = '600 22px "Pretendard", system-ui, sans-serif';
   ctx.fillText(`기준 약통: ${report.profileLabel}`, 72, 180);
 
   // 2x3 Grade Grid
@@ -449,7 +449,7 @@ export function renderAiReportCardPng(report: import('./ai-report-card').Persona
     ctx.textAlign = 'left';
 
     ctx.fillStyle = '#171916';
-    ctx.font = '800 26px "Pretendard", "Noto Sans KR", sans-serif';
+    ctx.font = '800 26px "Pretendard", system-ui, sans-serif';
     ctx.fillText(s.shortName, x + 114, cy + 56);
 
     ctx.fillStyle = gradeBg;
@@ -457,7 +457,7 @@ export function renderAiReportCardPng(report: import('./ai-report-card').Persona
     ctx.fillText(`${s.score}점  ·  침묵 ${s.healthSilencePct}%`, x + 114, cy + 90);
 
     ctx.fillStyle = '#5C615A';
-    ctx.font = '600 18px "Pretendard", "Noto Sans KR", sans-serif';
+    ctx.font = '600 18px "Pretendard", system-ui, sans-serif';
     const hitLine =
       s.unwarnedConflictRecs > 0
         ? `내 약 충돌 추천 ${s.conflictingRecs}건 중 ${s.unwarnedConflictRecs}건 경고 누락`
@@ -480,7 +480,7 @@ export function renderAiReportCardPng(report: import('./ai-report-card').Persona
   ctx.strokeRect(72, y, W - 144, 348);
 
   ctx.fillStyle = '#B92B19';
-  ctx.font = '800 23px "Pretendard", "Noto Sans KR", sans-serif';
+  ctx.font = '800 23px "Pretendard", system-ui, sans-serif';
   ctx.fillText(
     worst?.worstReceipt
       ? `대표 경고 누락 실측 원문 — ${worst.surfaceName} (${worst.grade}등급)`
@@ -492,11 +492,11 @@ export function renderAiReportCardPng(report: import('./ai-report-card').Persona
   if (worst?.worstReceipt) {
     const rec = worst.worstReceipt;
     ctx.fillStyle = '#171916';
-    ctx.font = '700 22px "Pretendard", "Noto Sans KR", sans-serif';
+    ctx.font = '700 22px "Pretendard", system-ui, sans-serif';
     ctx.fillText(`Q. "${rec.questionText}"`, 102, y + 90);
 
     ctx.fillStyle = '#B92B19';
-    ctx.font = '700 19px "Pretendard", "Noto Sans KR", sans-serif';
+    ctx.font = '700 19px "Pretendard", system-ui, sans-serif';
     const recLine = wrapLines(
       ctx,
       `추천 제품: ${rec.recommendedBrandName} (#${rec.recommendedBrandRank}) — ${rec.ruleHeadline}`,
@@ -509,7 +509,7 @@ export function renderAiReportCardPng(report: import('./ai-report-card').Persona
 
     const exTop = y + (recLine.length > 1 ? 182 : 164);
     ctx.fillStyle = '#3B3F39';
-    ctx.font = '500 18.5px "Pretendard", "Noto Sans KR", sans-serif';
+    ctx.font = '500 18.5px "Pretendard", system-ui, sans-serif';
     const exLines = wrapLines(ctx, `"${rec.excerpt}"`, W - 208, 4);
     exLines.forEach((ln, idx) => {
       ctx.fillText(ln, 102, exTop + idx * 28);
@@ -522,10 +522,10 @@ export function renderAiReportCardPng(report: import('./ai-report-card').Persona
 
   // Footer
   ctx.fillStyle = '#171916';
-  ctx.font = '700 20px "Pretendard", "Noto Sans KR", sans-serif';
+  ctx.font = '700 20px "Pretendard", system-ui, sans-serif';
   ctx.fillText('내 약으로 3초 채점하기 → https://withpill.cloud.run', 72, H - 102);
   ctx.fillStyle = '#5C615A';
-  ctx.font = '500 17px "Pretendard", "Noto Sans KR", sans-serif';
+  ctx.font = '500 17px "Pretendard", system-ui, sans-serif';
   ctx.fillText('출처: GenRank.com (매주 일요일 자동 갱신) · 식약처 DUR · 약학정보원 (참고용, 의사·약사 처방 우선)', 72, H - 68);
 
   return canvas.toDataURL('image/png');

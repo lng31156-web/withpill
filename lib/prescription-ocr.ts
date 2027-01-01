@@ -149,14 +149,14 @@ export async function generateSamplePrescriptionImage(
 
   // Header
   ctx.fillStyle = '#111512';
-  ctx.font = '700 38px "Pretendard", "Noto Sans KR", sans-serif';
+  ctx.font = '700 38px "Pretendard", system-ui, sans-serif';
   const title =
     sampleId === 'bp-diabetes'
       ? '처 방 전  ·  약 봉 투  (만성질환 내과)'
       : '조 제 약  안 내 문  (이비인후과 · 내과)';
   ctx.fillText(title, 72, 108);
 
-  ctx.font = '500 22px "Pretendard", "Noto Sans KR", sans-serif';
+  ctx.font = '500 22px "Pretendard", system-ui, sans-serif';
   ctx.fillStyle = '#4A514C';
   ctx.fillText('환자명: 홍길동 (샘플)   |   교부일자: 2026-12-29   |   조제일수: 30일분', 72, 154);
 
@@ -171,7 +171,7 @@ export async function generateSamplePrescriptionImage(
   ctx.fillStyle = '#F2F4F2';
   ctx.fillRect(64, 200, canvas.width - 128, 54);
   ctx.fillStyle = '#111512';
-  ctx.font = '700 24px "Pretendard", "Noto Sans KR", sans-serif';
+  ctx.font = '700 24px "Pretendard", system-ui, sans-serif';
   ctx.fillText('처방 의약품명 (성분명)', 86, 236);
   ctx.fillText('투약량 · 용법 / 복용 시각', 650, 236);
 
@@ -193,11 +193,11 @@ export async function generateSamplePrescriptionImage(
   rows.forEach((row, idx) => {
     const y = 318 + idx * 92;
     ctx.fillStyle = '#111512';
-    ctx.font = '700 29px "Pretendard", "Noto Sans KR", sans-serif';
+    ctx.font = '700 29px "Pretendard", system-ui, sans-serif';
     ctx.fillText(row[0], 86, y);
 
     ctx.fillStyle = '#252B27';
-    ctx.font = '600 26px "Pretendard", "Noto Sans KR", sans-serif';
+    ctx.font = '600 26px "Pretendard", system-ui, sans-serif';
     ctx.fillText(row[1], 650, y);
 
     ctx.beginPath();
@@ -209,7 +209,7 @@ export async function generateSamplePrescriptionImage(
   });
 
   ctx.fillStyle = '#5C615A';
-  ctx.font = '500 20px "Pretendard", "Noto Sans KR", sans-serif';
+  ctx.font = '500 20px "Pretendard", system-ui, sans-serif';
   ctx.fillText('※ 테스트용 가상 처방전 샘플 이미지입니다. (WithPill 기기 내 OCR 검증용)', 72, 692);
 
   const blob = await new Promise<Blob>((resolve, reject) => {

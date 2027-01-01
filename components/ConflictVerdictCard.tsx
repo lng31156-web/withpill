@@ -34,6 +34,7 @@ interface ConflictVerdictCardProps {
   onClearCabinet: () => void;
   onOpenPicker: () => void;
   onLoadDefaultPreset: () => void;
+  onExcludeItem?: (itemId: string, itemName: string) => void;
 }
 
 function findRelatedQuestionSlug(
@@ -68,7 +69,7 @@ function findConflictGenRankBrand(
 /**
  * Right Pane inside the Pharmacy Envelope:
  * Clean 1px ink hairline prescription conflict ledger (zero nested rounded-box clutter)
- * with direct GenRank brand (/e/), category (/c/), and question (/q/) source links + dynamic ingredient totals.
+ * with direct GenRank brand (/e/), category (/c/), and question (/q/) source links + 1-tap safe removal + dynamic ingredient totals.
  */
 export default function ConflictVerdictCard({
   entriesCount,
@@ -83,6 +84,7 @@ export default function ConflictVerdictCard({
   onClearCabinet,
   onOpenPicker,
   onLoadDefaultPreset,
+  onExcludeItem,
 }: ConflictVerdictCardProps) {
   return (
     <div className="min-w-0 space-y-5">
@@ -137,7 +139,7 @@ export default function ConflictVerdictCard({
           <ApiStateBanner
             kind="empty"
             title="선택된 약이 없습니다."
-            detail="처방전을 촬영하거나 '약·영양제 추가' 탭에서 복용 중인 약을 골라 주세요."
+            detail="처방전을 촬영하거나 위에서 복용 중인 처방약·상비약을 바로 골라 주세요."
             actionLabel="약·영양제 직접 고르기"
             onAction={onOpenPicker}
             secondaryLabel="감기약 예시 불러오기"
@@ -194,13 +196,24 @@ export default function ConflictVerdictCard({
                       </span>
                     </div>
 
-                    <Link
-                      href={`/pair/${c.rule.slug}`}
-                      className="shrink-0 inline-flex items-center gap-0.5 text-[11.5px] font-bold text-[var(--ink)] hover:underline"
-                    >
-                      상세 근거
-                      <ArrowUpRight className="h-3 w-3" />
-                    </Link>
+                    <div className="flex shrink-0 items-center gap-2">
+                      {isDanger && c.isTimeOverlap && relatedBrand && onExcludeItem && (
+                        <button
+                          type="button"
+                          onClick={() => onExcludeItem(relatedBrand.id, relatedBrand.name)}
+                          className="rounded-[3px] border border-[var(--vermilion-border)] bg-white px-2 py-0.5 text-[11px] font-bold text-[var(--vermilion)] hover:bg-[var(--vermilion)] hover:text-white transition-colors cursor-pointer"
+                        >
+                          {relatedBrand.name} 제외
+                        </button>
+                      )}
+                      <Link
+                        href={`/pair/${c.rule.slug}`}
+                        className="inline-flex items-center gap-0.5 text-[11.5px] font-bold text-[var(--ink)] hover:underline"
+                      >
+                        상세 근거
+                        <ArrowUpRight className="h-3 w-3" />
+                      </Link>
+                    </div>
                   </div>
 
                   <p className="mt-1 text-[12.5px] leading-snug text-[var(--ink-muted)]">
@@ -216,7 +229,7 @@ export default function ConflictVerdictCard({
                         rel="noopener noreferrer"
                         className="inline-flex items-center gap-0.5 font-bold text-[var(--pharmacy)] underline underline-offset-2"
                       >
-                        브랜드 {relatedBrand.name}
+                        GenRank 브랜드 ({relatedBrand.name})
                         <ExternalLink className="h-2.5 w-2.5" />
                       </a>
                     )}
@@ -227,7 +240,7 @@ export default function ConflictVerdictCard({
                         rel="noopener noreferrer"
                         className="font-mono-num inline-flex items-center gap-0.5 font-bold text-[var(--vermilion)] underline underline-offset-2"
                       >
-                        AI 침묵 {c.genRankSilencePct}% ({liveWeek})
+                        GenRank 분야 · AI 누락 {c.genRankSilencePct}% ({liveWeek})
                         <ExternalLink className="h-2.5 w-2.5" />
                       </a>
                     )}
@@ -239,7 +252,7 @@ export default function ConflictVerdictCard({
                         className="inline-flex items-center gap-0.5 font-semibold text-[var(--ink)] underline underline-offset-2"
                         title={relatedQ.text}
                       >
-                        질문 원문
+                        GenRank 질문 원문
                         <ExternalLink className="h-2.5 w-2.5" />
                       </a>
                     )}

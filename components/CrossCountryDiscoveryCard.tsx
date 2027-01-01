@@ -57,13 +57,13 @@ export default function CrossCountryDiscoveryCard({
         <div className="min-w-0">
           <div className="flex flex-wrap items-center gap-1.5 text-[11px] font-semibold text-[var(--vermilion)]">
             <Globe2 className="h-3.5 w-3.5 shrink-0" />
-            <span>GENRANK 한·미·일 3개국(ko · en · ja) × 동시 언급 그래프(/graph) 교차 실측</span>
+            <span>GENRANK 한·미·일 3개국(ko · en · ja) × 4주 동시 언급 교차 실측</span>
           </div>
           <h2
             id="global-discovery-heading"
-            className="mt-1 break-keep text-[17px] font-extrabold leading-snug text-[var(--ink)] sm:text-[19px]"
+            className="mt-1 max-w-[65ch] break-keep text-[17px] font-bold leading-snug tracking-tight text-[var(--ink)] sm:text-[19px]"
           >
-            같은 일반의약품을 물어도, 한국 AI만 블로그·유튜브에 편중돼 경고를 빠뜨립니다
+            같은 일반의약품을 물어도 한국 AI는 블로그·유튜브 인용 비중이 높아 병용 경고를 자주 놓칩니다
           </h2>
         </div>
 
@@ -148,7 +148,7 @@ export default function CrossCountryDiscoveryCard({
                       <ExternalLink className="h-2.5 w-2.5" />
                     </a>
                   </div>
-                  <div className="mt-1.5 grid grid-cols-3 gap-1.5 font-mono-num text-[11px]">
+                  <div className="mt-1.5 grid grid-cols-1 gap-1.5 font-mono-num text-[11px] sm:grid-cols-[1.2fr_1fr_1fr]">
                     <div className="min-w-0 rounded bg-[var(--vermilion-soft)]/70 px-2 py-1">
                       <span className="block truncate text-[10px] text-[var(--ink-subtle)]">블로그·포털</span>
                       <strong className={row.language === 'ko' ? 'text-[var(--vermilion)]' : 'text-[var(--ink)]'}>
@@ -198,12 +198,12 @@ export default function CrossCountryDiscoveryCard({
             )}
           </div>
 
-          {/* 2. Same-Answer Co-Mention Duplicate-Drug Minefield (/graph) */}
+          {/* 2. Same-Answer Co-Mention Duplicate-Drug Analysis */}
           <div className="min-w-0 rounded-lg border border-[var(--hairline)] bg-[var(--paper)] p-3.5">
             <div className="flex flex-wrap items-center justify-between gap-1 text-[12px]">
               <h3 className="inline-flex items-center gap-1.5 font-bold text-[var(--ink)]">
                 <Network className="h-3.5 w-3.5 shrink-0 text-[var(--vermilion)]" />
-                <span>② 같은 AI 답변 속 ‘동일 성분 중복 추천 지뢰’ (/graph)</span>
+                <span>② 한 답변에서 함께 추천된 동일 성분 약품 (4주 실측)</span>
               </h3>
               {coMention && (
                 <a
@@ -219,7 +219,7 @@ export default function CrossCountryDiscoveryCard({
             </div>
 
             {crossCountry.otcWarnings.length > 0 && (
-              <div className="mt-2 grid grid-cols-3 gap-1.5 text-[11px]">
+              <div className="mt-2 grid grid-cols-1 gap-1.5 text-[11px] sm:grid-cols-[1.2fr_1fr_1fr]">
                 {crossCountry.otcWarnings.map((w) => (
                   <div
                     key={w.language}
@@ -233,7 +233,7 @@ export default function CrossCountryDiscoveryCard({
                           : 'text-[var(--pharmacy)]'
                       }`}
                     >
-                      침묵 {w.topPortalSilencePct}%
+                      누락 {w.topPortalSilencePct}%
                     </div>
                     <div className="truncate text-[10px] text-[var(--ink-subtle)]">
                       {w.labelKo}
@@ -247,7 +247,7 @@ export default function CrossCountryDiscoveryCard({
               {dupPairs.map((pair) => (
                 <div
                   key={`${pair.brandA}-${pair.brandB}`}
-                  className="min-w-0 rounded-md border border-[#e4b6ae] bg-white px-3 py-2 text-[11.5px]"
+                  className="min-w-0 rounded-md border border-[var(--vermilion-border)] bg-white px-3 py-2 text-[11.5px]"
                 >
                   <div className="flex flex-wrap items-center justify-between gap-1.5">
                     <div className="flex flex-wrap items-center gap-1.5 min-w-0">
@@ -279,7 +279,7 @@ export default function CrossCountryDiscoveryCard({
             {flows.length > 0 && (
               <div className="mt-2.5 min-w-0 rounded-md border border-[var(--hairline)] bg-white px-3 py-2 text-[11px] text-[var(--ink-muted)]">
                 <div className="font-bold text-[var(--ink)]">
-                  도메인 → 약품 추천 유입 경로 (/graph 4주 실측)
+                  도메인 → 약품 추천 유입 경로 (4주 실측)
                 </div>
                 <div className="mt-1 space-y-1">
                   {flows.map((f) => (

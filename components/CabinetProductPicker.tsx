@@ -122,7 +122,7 @@ export default function CabinetProductPicker({
           <button
             type="button"
             onClick={onViewClock}
-            className="inline-flex items-center gap-1.5 rounded-lg bg-[var(--ink)] px-3 py-1.5 text-[12px] font-semibold text-white hover:bg-black cursor-pointer"
+            className="inline-flex min-h-[40px] items-center gap-1.5 rounded-lg bg-[var(--ink)] px-3 py-1.5 text-[12px] font-semibold text-white hover:bg-[var(--ink-strong)] active:scale-[0.99] transition-transform duration-200 ease-[cubic-bezier(0.16,1,0.3,1)] cursor-pointer"
           >
             24시간 시계 · 충돌 확인
           </button>
@@ -210,14 +210,18 @@ export default function CabinetProductPicker({
             {/* Live Search Bar */}
             <form onSubmit={handleSearchSubmit} className="mt-2.5 flex gap-2">
               <div className="relative min-w-0 flex-1">
+                <label htmlFor="catalog-brand-search" className="sr-only">
+                  GenRank 브랜드 검색
+                </label>
                 <Search className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-[var(--ink-subtle)]" />
                 <input
+                  id="catalog-brand-search"
                   type="text"
                   value={searchQuery}
                   onChange={(e) => setSearchQuery(e.target.value)}
                   placeholder="제품·브랜드 검색 (예: 타이레놀, 오메가3, 홍삼, 스타벅스)"
                   aria-label="GenRank 브랜드 검색"
-                  className="w-full rounded-lg border border-[var(--hairline-strong)] bg-[var(--paper)] py-2 pl-8 pr-3 text-[12.5px] text-[var(--ink)] focus:border-[var(--ink)] focus:bg-white focus:outline-none"
+                  className="w-full min-h-[40px] rounded-lg border border-[var(--hairline-strong)] bg-[var(--paper)] py-2 pl-8 pr-3 text-[12.5px] text-[var(--ink)] focus:border-[var(--ink)] focus:bg-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--pharmacy)] focus-visible:ring-offset-1"
                 />
               </div>
               <button
@@ -284,7 +288,7 @@ export default function CabinetProductPicker({
                 ) : (
                   <>
                     <p className="mb-2 text-[11px] text-[var(--ink-subtle)]">
-                      검색 결과 {searchResults.length}건 ({searchSource === 'live_api' ? 'GenRank 실시간 API' : '동기화 카탈로그'})
+                      검색 결과 {searchResults.length}건 ({searchSource === 'live_genrank_search' || searchSource === 'live_api' ? 'GenRank 실시간 API' : '동기화 카탈로그'})
                     </p>
                     <div className="grid gap-1.5 sm:grid-cols-2">
                       {searchResults.map((item) => {
@@ -319,10 +323,11 @@ export default function CabinetProductPicker({
                               href={genRankEntityUrl(item.slug)}
                               target="_blank"
                               rel="noopener noreferrer"
-                              className="shrink-0 text-[10.5px] font-semibold text-[var(--ink-subtle)] hover:text-[var(--ink)]"
+                              className="inline-flex shrink-0 items-center gap-0.5 text-[10.5px] font-semibold text-[var(--pharmacy)] underline underline-offset-2 hover:text-[var(--ink)]"
                               title={`${item.name} GenRank 브랜드 원문 보기`}
                             >
-                              <ExternalLink className="h-3.5 w-3.5" />
+                              <span>원문</span>
+                              <ExternalLink className="h-3 w-3" />
                             </a>
                           </div>
                         );
@@ -356,7 +361,7 @@ export default function CabinetProductPicker({
                 </div>
 
                 {activeCategory && (
-                  <div className="mt-2.5 grid gap-1.5 sm:grid-cols-2 md:grid-cols-3">
+                  <div className="mt-2.5 grid grid-cols-1 gap-1.5 sm:grid-cols-2 lg:grid-cols-[1.05fr_1fr_1fr]">
                     {activeCategory.rankings.slice(0, 12).map((item) => {
                       const active = itemIds.includes(item.id);
                       return (
@@ -382,10 +387,11 @@ export default function CabinetProductPicker({
                             href={genRankEntityUrl(item.slug)}
                             target="_blank"
                             rel="noopener noreferrer"
-                            className="shrink-0 text-[var(--ink-subtle)] hover:text-[var(--ink)]"
+                            className="inline-flex shrink-0 items-center gap-0.5 text-[10.5px] font-semibold text-[var(--ink-muted)] underline underline-offset-2 hover:text-[var(--pharmacy)]"
                             aria-label={`${item.name} GenRank 브랜드 원문`}
                           >
-                            <ExternalLink className="h-3 w-3" />
+                            <span>원문</span>
+                            <ExternalLink className="h-2.5 w-2.5" />
                           </a>
                         </div>
                       );

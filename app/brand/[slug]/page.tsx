@@ -6,6 +6,7 @@ import { INTERACTION_RULES, PRESCRIPTION_MEDS } from '@/lib/dur-rules';
 import { fetchEntityLiveOverview, getWithPillBundle } from '@/lib/genrank-live';
 import { readSessionGenRankKey } from '@/lib/session-key';
 import { genRankCategoryUrl, genRankEntityUrl, getSiteBaseUrl } from '@/lib/withpill-types';
+import ApiStateBanner from '@/components/ApiStateBanner';
 
 export const dynamic = 'force-dynamic';
 
@@ -46,7 +47,20 @@ export default async function BrandSafetyPage({ params }: Props) {
   const { slug } = await params;
   const decoded = decodeURIComponent(slug);
   const callerKey = await readSessionGenRankKey();
-  const bundle = await getWithPillBundle({ callerKey });
+  let bundle;
+  try {
+    bundle = await getWithPillBundle({ callerKey });
+  } catch (err) {
+    return (
+      <div className="mx-auto max-w-4xl px-4 py-10 sm:px-6">
+        <ApiStateBanner
+          kind="error"
+          title="브랜드 GenRank 데이터를 불러오지 못했습니다."
+          detail={err instanceof Error ? err.message : '잠시 후 다시 시도해 주세요.'}
+        />
+      </div>
+    );
+  }
   const brand = bundle.allItems.find((i) => i.slug === decoded);
   if (!brand) notFound();
 
@@ -105,7 +119,7 @@ export default async function BrandSafetyPage({ params }: Props) {
           </div>
         </div>
 
-        <h1 className="mt-2 text-[26px] font-extrabold tracking-tight text-[var(--ink)] sm:text-[32px]">
+        <h1 className="mt-2 max-w-[65ch] text-[26px] font-bold leading-[1.28] tracking-tight text-[var(--ink)] sm:text-[30px]">
           {brand.name}
         </h1>
         <p className="mt-1.5 text-[14px] text-[var(--ink-muted)]">
@@ -125,7 +139,7 @@ export default async function BrandSafetyPage({ params }: Props) {
             href={`/?items=${encodeURIComponent(brand.id)}${
               conflictingMeds[0] ? `&meds=${encodeURIComponent(conflictingMeds[0].id)}` : ''
             }`}
-            className="inline-flex items-center gap-1.5 rounded-lg bg-[var(--ink)] px-4 py-2 text-[13px] font-semibold text-white hover:bg-black"
+            className="inline-flex min-h-[44px] items-center gap-1.5 rounded-lg bg-[var(--ink)] px-4 py-2 text-[13px] font-semibold text-white hover:bg-[var(--ink-strong)] active:scale-[0.99] transition-transform duration-200 ease-[cubic-bezier(0.16,1,0.3,1)]"
           >
             내 약통에 담아 24시간 시계 점검하기
             <ArrowUpRight className="h-4 w-4" />

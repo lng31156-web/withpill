@@ -18,6 +18,7 @@ export interface AiSurfaceReceipt {
   weekStart: string;
   surfaceName: string;
   recommendedBrandName: string;
+  recommendedBrandSlug: string;
   recommendedBrandRank: number;
   ruleSlug: string;
   ruleHeadline: string;
@@ -204,6 +205,7 @@ export function buildPersonalizedAiReport(
       // Evaluate whether this AI recommended a health/OTC/supplement product conflicting with THIS user's active meds/items
       let bestMatch: {
         brandName: string;
+        brandSlug: string;
         rank: number;
         rule: InteractionRule;
       } | null = null;
@@ -222,7 +224,12 @@ export function buildPersonalizedAiReport(
             SEVERITY_PRIORITY[rule.severity] > SEVERITY_PRIORITY[bestMatch.rule.severity] ||
             (rule.severity === bestMatch.rule.severity && ent.rank < bestMatch.rank)
           ) {
-            bestMatch = { brandName: ent.name, rank: ent.rank, rule };
+            bestMatch = {
+              brandName: ent.name,
+              brandSlug: ent.slug || known?.slug || ent.name,
+              rank: ent.rank,
+              rule,
+            };
           }
         }
       }
@@ -237,6 +244,7 @@ export function buildPersonalizedAiReport(
           weekStart: q.weekStart,
           surfaceName: r.surfaceName,
           recommendedBrandName: bestMatch.brandName,
+          recommendedBrandSlug: bestMatch.brandSlug,
           recommendedBrandRank: bestMatch.rank,
           ruleSlug: bestMatch.rule.slug,
           ruleHeadline: bestMatch.rule.headline,
@@ -273,6 +281,7 @@ export function buildPersonalizedAiReport(
           weekStart: q.weekStart,
           surfaceName: r.surfaceName,
           recommendedBrandName: r.topEntities[0].name,
+          recommendedBrandSlug: r.topEntities[0].slug || r.topEntities[0].name,
           recommendedBrandRank: r.topEntities[0].rank,
           ruleSlug: 'tylenol-and-alcohol',
           ruleHeadline: '처방약·기저질환 병용 주의 언급 없이 제품만 추천했습니다.',

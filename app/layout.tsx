@@ -36,7 +36,7 @@ export const metadata: Metadata = {
 export const viewport: Viewport = {
   width: 'device-width',
   initialScale: 1,
-  themeColor: '#f6f3eb',
+  themeColor: '#f3f0e8',
 };
 
 export default function RootLayout({
@@ -56,7 +56,7 @@ export default function RootLayout({
           href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&display=swap"
         />
       </head>
-      <body className="min-h-screen flex flex-col">
+      <body className="min-h-[100dvh] flex flex-col">
         <SiteHeader />
         <main className="flex-1">{children}</main>
         <SiteFooter />

@@ -24,11 +24,15 @@ export async function GET() {
 
 export async function POST(req: NextRequest) {
   const expectedSecret = process.env.CRON_SYNC_SECRET?.trim();
-  if (expectedSecret) {
-    const provided = req.headers.get('x-cron-secret')?.trim();
-    if (provided !== expectedSecret) {
-      return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
-    }
+  if (!expectedSecret) {
+    return NextResponse.json(
+      { error: 'CRON_SYNC_SECRET 환경변수가 설정되지 않아 외부 강제 동기화가 차단되었습니다.' },
+      { status: 403 }
+    );
+  }
+  const provided = req.headers.get('x-cron-secret')?.trim();
+  if (provided !== expectedSecret) {
+    return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
   }
 
   try {

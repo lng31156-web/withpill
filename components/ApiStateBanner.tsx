@@ -33,9 +33,9 @@ export default function ApiStateBanner({
   const isSlow = kind === 'slow';
 
   const containerClass = isError
-    ? 'border-[#e4b6ae] bg-[var(--vermilion-soft)] text-[var(--vermilion)]'
+    ? 'border-[var(--vermilion-border)] bg-[var(--vermilion-soft)] text-[var(--vermilion)]'
     : isSlow
-      ? 'border-[#e4cfa8] bg-[var(--ochre-soft)] text-[var(--ochre)]'
+      ? 'border-[var(--ochre-border)] bg-[var(--ochre-soft)] text-[var(--ochre)]'
       : 'border-dashed border-[var(--hairline-strong)] bg-[var(--paper)] text-[var(--ink)]';
 
   const Icon = isError ? AlertCircle : isSlow ? Clock : Inbox;
@@ -74,7 +74,7 @@ export default function ApiStateBanner({
               <button
                 type="button"
                 onClick={onSecondaryAction}
-                className="inline-flex items-center gap-1 rounded-md bg-[var(--ink)] px-2.5 py-1.5 text-[11.5px] font-semibold text-white hover:bg-black cursor-pointer"
+                className="inline-flex min-h-[36px] items-center gap-1 rounded-md bg-[var(--ink)] px-2.5 py-1.5 text-[11.5px] font-semibold text-white hover:bg-[var(--ink-strong)] active:scale-[0.99] transition-transform duration-200 ease-[cubic-bezier(0.16,1,0.3,1)] cursor-pointer"
               >
                 {secondaryLabel}
               </button>

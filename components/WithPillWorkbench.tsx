@@ -5,11 +5,17 @@ import Link from 'next/link';
 import {
   ArrowUpRight,
   Bookmark,
+  CalendarPlus,
   Camera,
   CheckCircle2,
+  Download,
   ExternalLink,
+  Plus,
   RefreshCw,
   RotateCcw,
+  ShieldCheck,
+  Sparkles,
+  Undo2,
 } from 'lucide-react';
 import ClockScheduleCard, { PillBagSlotGrid } from './ClockScheduleCard';
 import ConflictVerdictCard from './ConflictVerdictCard';
@@ -33,6 +39,7 @@ import {
 import { renderPharmacistCardPng } from '@/lib/card-export';
 import {
   genRankCategoryUrl,
+  genRankEntityUrl,
   genRankQuestionUrl,
   type CategoryAuditBundle,
   type CoMentionMinefield,
@@ -46,6 +53,15 @@ import {
 } from '@/lib/withpill-types';
 
 type WorkbenchTab = 'clock' | 'symptom' | 'picker' | 'global';
+
+const QUICK_RX_IDS = [
+  { id: 'rx-bp-ccb', label: '혈압약' },
+  { id: 'rx-metformin', label: '당뇨약' },
+  { id: 'rx-thyroid', label: '갑상선약' },
+  { id: 'rx-antibiotic-fq', label: '항생제' },
+  { id: 'rx-warfarin', label: '항응고제' },
+  { id: 'rx-statin', label: '고지혈증약' },
+] as const;
 
 function resolvePresetItemIds(keywords: string[], allItems: GenRankRankedBrand[]): string[] {
   const picked: string[] = [];
@@ -130,6 +146,7 @@ export default function WithPillWorkbench({
 
   // Weekly revisit & /runs API state (slow >1.5s, error + retry)
   const [savedCabinet, setSavedCabinet] = useState<SavedCabinet | null>(null);
+  const [excludedBackup, setExcludedBackup] = useState<{ prevItemIds: string[]; label: string } | null>(null);
   const [toastMsg, setToastMsg] = useState<string | null>(null);
   const [syncChecking, setSyncChecking] = useState(false);
   const [syncSlow, setSyncSlow] = useState(false);
@@ -241,10 +258,42 @@ export default function WithPillWorkbench({
   );
 
   const activeConflicts = dedupedConflicts.filter((c) => c.isTimeOverlap);
-  const dangerCount = activeConflicts.filter(
+  const dangerConflicts = activeConflicts.filter(
     (c) => c.rule.severity === 'DANGER' || c.rule.severity === 'DUPLICATE'
-  ).length;
+  );
+  const dangerCount = dangerConflicts.length;
   const spacingCount = activeConflicts.filter((c) => c.rule.severity === 'SPACING').length;
+
+  // Determine exact OTC/supplement items to exclude in 1 tap so danger/duplicate conflicts drop to 0
+  const dangerTargetItems = useMemo(() => {
+    const excludeSet = new Set<string>();
+    for (const c of dangerConflicts) {
+      if (c.rule.severity === 'DANGER') {
+        if (c.itemBKind === 'genrank') excludeSet.add(c.itemBId);
+        else if (c.itemAKind === 'genrank') excludeSet.add(c.itemAId);
+      }
+    }
+    for (const c of dangerConflicts) {
+      if (c.rule.severity === 'DUPLICATE') {
+        if (excludeSet.has(c.itemAId) || excludeSet.has(c.itemBId)) continue;
+        if (c.itemBKind === 'genrank') excludeSet.add(c.itemBId);
+        else if (c.itemAKind === 'genrank') excludeSet.add(c.itemAId);
+      }
+    }
+    return Array.from(excludeSet)
+      .map((id) => itemMap.get(id))
+      .filter((x): x is GenRankRankedBrand => Boolean(x));
+  }, [dangerConflicts, itemMap]);
+
+  // Concrete weekly revisit rank delta for items currently inside the user's pill bag
+  const weeklyRankHighlights = useMemo(() => {
+    return selectedItems.slice(0, 3).map((item) => {
+      const delta = item.previousRank !== null ? item.previousRank - item.rank : null;
+      const trend =
+        delta === null ? '신규' : delta > 0 ? `▲${delta}` : delta < 0 ? `▼${Math.abs(delta)}` : '유지';
+      return { id: item.id, name: item.name, slug: item.slug, rank: item.rank, trend };
+    });
+  }, [selectedItems]);
 
   // Envelope headline & Pharmacist Inspection Stamp state
   const stampState =
@@ -254,7 +303,7 @@ export default function WithPillWorkbench({
           color: 'text-[var(--ink-subtle)]',
           main: '약통 비움',
           sub: '약 선택',
-          summary: '처방전을 촬영하거나 약·영양제를 선택하면 검수 도장이 찍힙니다.',
+          summary: '처방전을 촬영하거나 아래에서 처방약을 1탭으로 고르면 검수 도장이 찍힙니다.',
         }
       : dangerCount > 0
         ? {
@@ -296,6 +345,7 @@ export default function WithPillWorkbench({
     setItemIds(resolvePresetItemIds(preset.matchKeywords, data.allItems));
     setCustomHours({});
     setAutoSpacedBanner(null);
+    setExcludedBackup(null);
     setSelectedEntryId(null);
     setActiveTab('clock');
   }
@@ -304,20 +354,71 @@ export default function WithPillWorkbench({
     setMedIds([]);
     setScanOpen(false);
     setAutoSpacedBanner(null);
+    setExcludedBackup(null);
     showToast('처방약 없음으로 설정했습니다. 상비약·영양제·음주 충돌만 점검합니다.');
   }
 
   function toggleMed(id: string) {
     setAutoSpacedBanner(null);
+    setExcludedBackup(null);
     setMedIds((prev) => (prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]));
   }
 
   function toggleItem(item: GenRankRankedBrand) {
     setAutoSpacedBanner(null);
+    setExcludedBackup(null);
     if (item.isLiveSearch && !liveAddedItems.some((x) => x.id === item.id)) {
       setLiveAddedItems((prev) => [...prev, item]);
     }
     setItemIds((prev) => (prev.includes(item.id) ? prev.filter((x) => x !== item.id) : [...prev, item.id]));
+  }
+
+  function handleExcludeSingleItem(targetId: string, targetName: string) {
+    setExcludedBackup({ prevItemIds: itemIds, label: targetName });
+    const nextItemIds = itemIds.filter((id) => id !== targetId);
+    setItemIds(nextItemIds);
+    const nextItems = nextItemIds
+      .map((id) => itemMap.get(id))
+      .filter((x): x is GenRankRankedBrand => Boolean(x));
+    const nextEntries = buildClockEntries(medIds, nextItems, rhythm, customHours);
+    const spaced = autoSpaceSchedule(nextEntries, rhythm, bundleLite);
+    if (spaced.shiftedCount > 0) {
+      const nextHours: Record<string, number> = {};
+      for (const e of spaced.entries) nextHours[e.id] = e.hour;
+      setCustomHours(nextHours);
+    }
+    setAutoSpacedBanner(`${targetName}을(를) 오늘 약봉투에서 제외해 안전 복용표로 전환했습니다.`);
+    showToast(`${targetName} 제외 완료 · 안전 복용표로 전환되었습니다.`);
+  }
+
+  function handleResolveDangerSafe() {
+    if (dangerTargetItems.length === 0) return;
+    const names = dangerTargetItems.map((i) => i.name).join('·');
+    const excludeIds = new Set(dangerTargetItems.map((i) => i.id));
+    setExcludedBackup({ prevItemIds: itemIds, label: names });
+    const nextItemIds = itemIds.filter((id) => !excludeIds.has(id));
+    setItemIds(nextItemIds);
+    const nextItems = nextItemIds
+      .map((id) => itemMap.get(id))
+      .filter((x): x is GenRankRankedBrand => Boolean(x));
+    const nextEntries = buildClockEntries(medIds, nextItems, rhythm, customHours);
+    const spaced = autoSpaceSchedule(nextEntries, rhythm, bundleLite);
+    const nextHours: Record<string, number> = {};
+    for (const e of spaced.entries) nextHours[e.id] = e.hour;
+    setCustomHours(nextHours);
+    setAutoSpacedBanner(
+      `${names}을(를) 오늘 약봉투에서 제외하고 안전 복용표로 정리했습니다. 약사에게 안전한 대체 성분을 문의하세요.`
+    );
+    showToast(`${names} 제외 · 검수 판정이 안전 복용표로 갱신되었습니다.`);
+  }
+
+  function handleUndoSafeSwap() {
+    if (!excludedBackup) return;
+    setItemIds(excludedBackup.prevItemIds);
+    setCustomHours({});
+    setAutoSpacedBanner(null);
+    setExcludedBackup(null);
+    showToast('이전 약봉투 구성으로 되돌렸습니다.');
   }
 
   function handleApplyScanDetected(payload: ScanResultPayload, replaceExisting: boolean) {
@@ -337,10 +438,11 @@ export default function WithPillWorkbench({
       setItemIds((prev) => Array.from(new Set([...prev, ...foundItemIds])));
     }
     setAutoSpacedBanner(null);
+    setExcludedBackup(null);
     const parts: string[] = [];
     if (foundMedIds.length > 0) parts.push(`처방약 ${foundMedIds.length}종`);
     if (foundItemIds.length > 0) parts.push(`제품 ${foundItemIds.length}종`);
-    showToast(`${parts.join(' · ')} · 식약처 용법 & AI 성적표 적용 완료`);
+    showToast(`${parts.join(' · ')} · 식약처 용법 & 약봉투 검수표 적용 완료`);
   }
 
   function handleTestCoMentionPair(brandA: string, brandB: string) {
@@ -355,6 +457,7 @@ export default function WithPillWorkbench({
     setItemIds(Array.from(new Set(ids)));
     setCustomHours({});
     setAutoSpacedBanner(null);
+    setExcludedBackup(null);
     showToast(`${brandA} + ${brandB} 조합을 약봉투 검수표에 올렸습니다.`);
     switchTab('clock', true);
   }
@@ -531,26 +634,37 @@ export default function WithPillWorkbench({
     },
     {
       id: 'symptom' as const,
-      label: '② 증상 약국 상담표',
+      label: '② 증상별 상담표',
       badge: medIds.length > 0 ? `처방 ${medIds.length}` : '없음',
       badgeColor: 'text-[var(--ink-subtle)]',
     },
     {
       id: 'picker' as const,
-      label: '③ 약·영양제 추가',
+      label: '③ 약·영양제 선택',
       badge: `${entries.length}`,
       badgeColor: 'text-[var(--ink-subtle)]',
     },
     {
       id: 'global' as const,
-      label: '④ 한·미·일 비교',
+      label: '④ 한·미·일 출처 비교',
       badge: '3개국',
       badgeColor: 'text-[var(--ink-subtle)]',
     },
   ];
 
+  const koOtc = data.crossCountryDiscovery?.otcCitations.find((c) => c.language === 'ko');
+  const enOtc = data.crossCountryDiscovery?.otcCitations.find((c) => c.language === 'en');
+  const jaOtc = data.crossCountryDiscovery?.otcCitations.find((c) => c.language === 'ja');
+  const koVit = data.crossCountryDiscovery?.vitaminCitations.find((c) => c.language === 'ko');
+  const enVit = data.crossCountryDiscovery?.vitaminCitations.find((c) => c.language === 'en');
+  const portalVsEnRatio =
+    koOtc && enOtc && enOtc.portalPct > 0 ? (koOtc.portalPct / enOtc.portalPct).toFixed(1) : '11.5';
+  const portalVsJaRatio =
+    koOtc && jaOtc && jaOtc.portalPct > 0 ? (koOtc.portalPct / jaOtc.portalPct).toFixed(1) : '15.6';
+  const topCoMentions = (data.coMentionMinefield?.duplicatePairs || []).slice(0, 3);
+
   return (
-    <div className="mx-auto max-w-6xl px-4 pb-24 pt-5 sm:px-6 md:pb-14">
+    <div className="mx-auto max-w-6xl px-4 pb-28 pt-3 sm:px-6 sm:pt-5 md:pb-14">
       {toastMsg && (
         <div
           role="status"
@@ -560,9 +674,9 @@ export default function WithPillWorkbench({
         </div>
       )}
 
-      {/* TYPOGRAPHY-FIRST EDITORIAL HERO */}
-      <section className="pb-5">
-        <div className="flex flex-wrap items-center justify-between gap-2 text-[12px] text-[var(--ink-subtle)]">
+      {/* TYPOGRAPHY-FIRST EDITORIAL HERO (Compact above-the-fold on 390px mobile) */}
+      <section className="pb-3 sm:pb-5">
+        <div className="flex flex-wrap items-center justify-between gap-2 text-[11.5px] sm:text-[12px] text-[var(--ink-subtle)]">
           <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1">
             <span className="font-mono-num font-bold text-[var(--pharmacy)]">
               GENRANK {liveWeek} 측정 · 매주 일요일 재채점 ({countdown})
@@ -588,55 +702,56 @@ export default function WithPillWorkbench({
           </a>
         </div>
 
-        <h1 className="mt-2.5 break-keep text-[26px] font-black leading-[1.18] tracking-[-0.035em] text-[var(--ink)] sm:text-[36px]">
-          AI 추천 약·영양제, 내 처방약과{' '}
+        <h1 className="mt-1.5 break-keep text-[22px] font-bold leading-[1.26] tracking-tight text-[var(--ink)] sm:mt-2.5 sm:text-[34px]">
+          AI가 추천한 약·영양제, 지금 드시는 처방약과{' '}
           <span className="rx-blank-pill">같이 삼켜도</span> 될까요?
         </h1>
 
-        <p className="mt-2 max-w-3xl text-[14px] leading-relaxed text-[var(--ink-muted)] sm:text-[15px]">
+        <p className="mt-1.5 max-w-[68ch] text-[13.5px] leading-relaxed text-[var(--ink-muted)] sm:mt-2.5 sm:text-[15.5px]">
           건강 AI 답변{' '}
           <a
             href={genRankCategoryUrl('products-health-otc')}
             target="_blank"
             rel="noopener noreferrer"
-            className="font-mono-num font-extrabold text-[var(--vermilion)] underline underline-offset-2"
+            className="font-mono-num font-bold text-[var(--vermilion)] underline underline-offset-2"
           >
             {data.overallAudit.healthOnlySilenceRatePct}%
           </a>
-          가 처방약 병용 경고를 빠뜨립니다. 처방전을 찍거나 약을 고르면{' '}
-          <strong className="text-[var(--ink)]">약국 조제 약봉투</strong> 형식으로 오늘 복용 시간표와{' '}
-          <strong className="text-[var(--ink)]">AI 6곳 안전 성적표</strong>를 바로 찍어 드립니다.
+          가 처방약 병용 금기를 빠뜨립니다(한국 블로그 인용{' '}
+          <strong className="font-mono-num text-[var(--ink)]">{koOtc?.portalPct ?? 43.8}%</strong> · 북미의{' '}
+          <strong className="font-mono-num text-[var(--ink)]">{portalVsEnRatio}배</strong>). 처방전을 찍거나 아래 처방약을 누르면{' '}
+          <strong className="text-[var(--ink)]">4칸 조제 약봉투 복용표 · 1탭 금기 교체 · 매일 알람(.ics)</strong>을 바로 만듭니다.
         </p>
 
-        {/* 44px+ Mobile-First Action Strip */}
-        <div className="mt-4 flex flex-wrap items-center gap-2">
+        {/* 44px+ Mobile-First Action Strip (2-col on mobile to pull Pill Envelope above the fold) */}
+        <div className="mt-3 grid grid-cols-2 gap-2 sm:mt-4 sm:flex sm:flex-wrap sm:items-center">
           <button
             type="button"
             onClick={() => setScanOpen((v) => !v)}
-            className="inline-flex min-h-[44px] shrink-0 items-center gap-1.5 rounded-[4px] bg-[var(--pharmacy)] px-4 py-2 text-[13px] font-bold text-white hover:bg-[#104933] cursor-pointer"
+            className="inline-flex min-h-[44px] items-center justify-center gap-1.5 rounded-[4px] bg-[var(--pharmacy)] px-3 py-2 text-[12.5px] font-bold text-white hover:bg-[var(--pharmacy-hover)] active:scale-[0.99] transition-transform duration-200 ease-[cubic-bezier(0.16,1,0.3,1)] sm:px-4 sm:text-[13px] cursor-pointer"
           >
-            <Camera className="h-4 w-4" strokeWidth={2} />
-            처방전·약봉투 촬영
+            <Camera className="h-4 w-4 shrink-0" strokeWidth={2} />
+            <span className="truncate">처방전·약봉투 촬영</span>
           </button>
 
           <button
             type="button"
             onClick={handleSelectNoPrescription}
-            className={`inline-flex min-h-[44px] shrink-0 items-center gap-1.5 rounded-[4px] border-[1.5px] px-3.5 py-2 text-[13px] font-bold transition-colors cursor-pointer ${
+            className={`inline-flex min-h-[44px] items-center justify-center gap-1.5 rounded-[4px] border-[1.5px] px-3 py-2 text-[12.5px] font-bold transition-colors sm:px-3.5 sm:text-[13px] cursor-pointer ${
               medIds.length === 0
                 ? 'border-[var(--ink)] bg-[var(--ink)] text-white'
                 : 'border-[var(--ink)] bg-white text-[var(--ink)] hover:bg-[var(--surface-tint)]'
             }`}
           >
-            <CheckCircle2 className={`h-4 w-4 ${medIds.length === 0 ? 'text-[#86efac]' : 'text-[var(--pharmacy)]'}`} />
-            처방약 없음 · 건너뛰기
+            <CheckCircle2 className={`h-4 w-4 shrink-0 ${medIds.length === 0 ? 'text-[var(--accent-mint)]' : 'text-[var(--pharmacy)]'}`} />
+            <span className="truncate">처방약 없이 시작</span>
           </button>
 
           {savedCabinet ? (
             <button
               type="button"
               onClick={handleRestoreSavedCabinet}
-              className="inline-flex min-h-[44px] shrink-0 items-center gap-1.5 rounded-[4px] border border-[var(--hairline-strong)] bg-[var(--masthead)] px-3.5 py-2 text-[12.5px] font-semibold text-[var(--ink)] hover:bg-white cursor-pointer"
+              className="col-span-2 inline-flex min-h-[44px] shrink-0 items-center justify-center gap-1.5 rounded-[4px] border border-[var(--hairline-strong)] bg-[var(--masthead)] px-3.5 py-2 text-[12.5px] font-semibold text-[var(--ink)] hover:bg-white sm:col-span-1 cursor-pointer"
             >
               <RotateCcw className="h-3.5 w-3.5 text-[var(--pharmacy)]" />
               저장 약통 ({savedCabinet.label} · {savedCabinet.savedWeek})
@@ -646,10 +761,10 @@ export default function WithPillWorkbench({
               type="button"
               onClick={handleSaveCabinet}
               disabled={entries.length === 0}
-              className="inline-flex min-h-[44px] shrink-0 items-center gap-1.5 rounded-[4px] border border-[var(--hairline-strong)] bg-[var(--masthead)] px-3.5 py-2 text-[12.5px] font-semibold text-[var(--ink-muted)] hover:bg-white hover:text-[var(--ink)] disabled:opacity-40 cursor-pointer"
+              className="hidden sm:inline-flex min-h-[44px] shrink-0 items-center gap-1.5 rounded-[4px] border border-[var(--hairline-strong)] bg-[var(--masthead)] px-3.5 py-2 text-[12.5px] font-semibold text-[var(--ink-muted)] hover:bg-white hover:text-[var(--ink)] disabled:opacity-40 cursor-pointer"
             >
               <Bookmark className="h-3.5 w-3.5 text-[var(--pharmacy)]" />
-              내 약통 저장 · 매주 순위 추적
+              내 약통 저장 · 주간 추적
             </button>
           )}
         </div>
@@ -712,7 +827,7 @@ export default function WithPillWorkbench({
               aria-selected={active}
               aria-controls={`panel-${tab.id}`}
               onClick={() => setActiveTab(tab.id)}
-              className={`inline-flex min-h-[44px] shrink-0 items-center gap-1.5 border-b-[3px] px-3.5 py-2 text-[13px] transition-colors cursor-pointer ${
+              className={`inline-flex min-h-[44px] shrink-0 items-center gap-1.5 border-b-[3px] px-3 py-2 text-[12.5px] transition-colors sm:px-3.5 sm:text-[13px] cursor-pointer ${
                 active
                   ? 'border-[var(--ink)] font-black text-[var(--ink)]'
                   : 'border-transparent font-semibold text-[var(--ink-muted)] hover:text-[var(--ink)]'
@@ -735,31 +850,165 @@ export default function WithPillWorkbench({
         hidden={activeTab !== 'clock'}
         className={activeTab === 'clock' ? 'block' : 'hidden'}
       >
-        <article id="clock-workbench" className="rx-envelope mt-4 scroll-mt-20">
-          <div className="p-4 sm:p-6 lg:p-7 space-y-6">
+        <article id="clock-workbench" className="rx-envelope mt-3 sm:mt-4 scroll-mt-20">
+          <div className="p-3.5 sm:p-6 lg:p-7 space-y-5 sm:space-y-6">
             {/* Envelope Top Header + Tilted Animated Pharmacist Inspection Stamp */}
-            <header className="flex items-start justify-between gap-4 border-b-[1.5px] border-[var(--ink)] pb-4">
-              <div className="min-w-0 space-y-1">
-                <div className="font-mono-num text-[11px] font-bold tracking-wide text-[var(--pharmacy)]">
-                  WITHPILL 조제 검수 봉투 · GENRANK {liveWeek}
+            <header className="border-b-[1.5px] border-[var(--ink)] pb-4 space-y-3">
+              <div className="flex items-start justify-between gap-3 sm:gap-4">
+                <div className="min-w-0 space-y-1">
+                  <div className="font-mono-num text-[11px] font-bold tracking-wide text-[var(--pharmacy)]">
+                    WITHPILL 조제 검수 봉투 · GENRANK {liveWeek}
+                  </div>
+                  <h2 className="text-[18px] font-black tracking-tight text-[var(--ink)] sm:text-[23px]">
+                    {aiReport.profileLabel} · 오늘의 조제 검수표
+                  </h2>
+                  <p className="text-[12.5px] sm:text-[13px] text-[var(--ink-muted)]">{stampState.summary}</p>
                 </div>
-                <h2 className="text-[19px] font-black tracking-tight text-[var(--ink)] sm:text-[23px]">
-                  {aiReport.profileLabel} · 오늘의 병용 검수표
-                </h2>
-                <p className="text-[13px] text-[var(--ink-muted)]">{stampState.summary}</p>
+
+                <div
+                  key={stampState.key}
+                  className={`rx-stamp rx-stamp-animate shrink-0 ${stampState.color}`}
+                  aria-label={`검수 판정: ${stampState.main}`}
+                >
+                  <div>
+                    <div className="font-mono-num text-[9.5px] font-bold tracking-widest">검수 판정</div>
+                    <div className="mt-0.5 text-[15px] font-black">{stampState.main}</div>
+                    <div className="font-mono-num text-[9.5px] font-bold">{stampState.sub}</div>
+                  </div>
+                </div>
               </div>
 
-              <div
-                key={stampState.key}
-                className={`rx-stamp rx-stamp-animate shrink-0 ${stampState.color}`}
-                aria-label={`검수 판정: ${stampState.main}`}
-              >
-                <div>
-                  <div className="font-mono-num text-[9.5px] font-bold tracking-widest">검수 판정</div>
-                  <div className="mt-0.5 text-[15px] font-black">{stampState.main}</div>
-                  <div className="font-mono-num text-[9.5px] font-bold">{stampState.sub}</div>
-                </div>
+              {/* Result -> Immediate 1-Tap Action Strip right beside the verdict (zero scrolling needed) */}
+              <div className="flex flex-wrap items-center gap-2 pt-0.5">
+                {dangerCount > 0 && dangerTargetItems.length > 0 ? (
+                  <button
+                    type="button"
+                    onClick={handleResolveDangerSafe}
+                    className="inline-flex min-h-[42px] items-center gap-1.5 rounded-[4px] bg-[var(--vermilion)] px-3.5 py-2 text-[12.5px] font-bold text-white hover:opacity-95 active:scale-[0.99] transition-all cursor-pointer"
+                  >
+                    <ShieldCheck className="h-4 w-4 shrink-0" />
+                    금기 약({dangerTargetItems.map((i) => i.name).join('·')}) 제외하고 안전 복용표로 전환
+                  </button>
+                ) : spacingCount > 0 ? (
+                  <button
+                    type="button"
+                    onClick={handleAutoSpace}
+                    className="inline-flex min-h-[42px] items-center gap-1.5 rounded-[4px] bg-[var(--ink)] px-3.5 py-2 text-[12.5px] font-bold text-white hover:bg-[var(--ink-strong)] active:scale-[0.99] transition-all cursor-pointer"
+                  >
+                    <Sparkles className="h-4 w-4 shrink-0 text-[var(--accent-mint)]" />
+                    간격 {spacingCount}건 · 안전 간격으로 1탭 재배치
+                  </button>
+                ) : entries.length > 0 ? (
+                  <button
+                    type="button"
+                    onClick={handleDownloadCardPng}
+                    className="inline-flex min-h-[42px] items-center gap-1.5 rounded-[4px] bg-[var(--pharmacy)] px-3.5 py-2 text-[12.5px] font-bold text-white hover:bg-[var(--pharmacy-hover)] active:scale-[0.99] transition-all cursor-pointer"
+                  >
+                    <Download className="h-4 w-4 shrink-0" />
+                    약봉투 처방지 (.png) 저장
+                  </button>
+                ) : null}
+
+                {entries.length > 0 && (
+                  <>
+                    <button
+                      type="button"
+                      onClick={handleDownloadIcs}
+                      className="inline-flex min-h-[42px] items-center gap-1.5 rounded-[4px] border-[1.5px] border-[var(--ink)] bg-white px-3 py-1.5 text-[12px] font-bold text-[var(--ink)] hover:bg-[var(--surface-tint)] cursor-pointer"
+                    >
+                      <CalendarPlus className="h-3.5 w-3.5 text-[var(--pharmacy)]" />
+                      매일 알람 (.ics)
+                    </button>
+                    {dangerCount > 0 && (
+                      <button
+                        type="button"
+                        onClick={handleDownloadCardPng}
+                        className="inline-flex min-h-[42px] items-center gap-1.5 rounded-[4px] border border-[var(--hairline-strong)] bg-white px-3 py-1.5 text-[12px] font-semibold text-[var(--ink)] hover:bg-[var(--surface-tint)] cursor-pointer"
+                      >
+                        <Download className="h-3.5 w-3.5 text-[var(--pharmacy)]" />
+                        약봉투 카드 (.png)
+                      </button>
+                    )}
+                  </>
+                )}
+
+                {excludedBackup && (
+                  <button
+                    type="button"
+                    onClick={handleUndoSafeSwap}
+                    className="inline-flex min-h-[42px] items-center gap-1 rounded-[4px] border border-[var(--hairline-strong)] bg-[var(--surface-tint)] px-3 py-1.5 text-[12px] font-semibold text-[var(--ink)] hover:bg-white cursor-pointer"
+                  >
+                    <Undo2 className="h-3.5 w-3.5" />
+                    {excludedBackup.label} 되돌리기
+                  </button>
+                )}
               </div>
+
+              {/* Zero-Friction 1-Tap Quick Prescription Strip right on screen 1 (no tabs needed) */}
+              <div className="flex flex-wrap items-center gap-1.5 border-t border-[var(--hairline)] pt-2.5">
+                <span className="text-[11px] font-bold text-[var(--ink-subtle)] mr-1">
+                  내 처방약 바로 선택:
+                </span>
+                {QUICK_RX_IDS.map((rx) => {
+                  const active = medIds.includes(rx.id);
+                  return (
+                    <button
+                      key={rx.id}
+                      type="button"
+                      onClick={() => toggleMed(rx.id)}
+                      aria-pressed={active}
+                      className={`inline-flex min-h-[34px] items-center rounded-[3px] border px-2.5 py-1 text-[11.5px] font-bold transition-colors cursor-pointer ${
+                        active
+                          ? 'border-[var(--ink)] bg-[var(--ink)] text-white'
+                          : 'border-[var(--hairline-strong)] bg-[var(--surface-tint)] text-[var(--ink)] hover:border-[var(--ink)] hover:bg-white'
+                      }`}
+                    >
+                      {active ? `✓ ${rx.label}` : rx.label}
+                    </button>
+                  );
+                })}
+                <button
+                  type="button"
+                  onClick={() => switchTab('picker', true)}
+                  className="inline-flex min-h-[34px] items-center gap-0.5 rounded-[3px] border border-dashed border-[var(--pharmacy)] bg-[var(--pharmacy-soft)] px-2.5 py-1 text-[11.5px] font-bold text-[var(--pharmacy)] hover:bg-white cursor-pointer"
+                >
+                  <Plus className="h-3 w-3" />
+                  약·영양제 180종 추가
+                </button>
+              </div>
+
+              {/* Concrete Weekly Revisit Delta Strip (Live GenRank previous_rank diff) */}
+              {weeklyRankHighlights.length > 0 && (
+                <div className="flex flex-wrap items-center justify-between gap-2 bg-[var(--surface-tint)] px-3 py-2 text-[11.5px] text-[var(--ink-muted)] border border-[var(--hairline)]">
+                  <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1">
+                    <span className="font-mono-num font-bold text-[var(--pharmacy)]">
+                      주간 변동 ({liveWeek})
+                    </span>
+                    {weeklyRankHighlights.map((h) => (
+                      <a
+                        key={h.id}
+                        href={genRankEntityUrl(h.slug)}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="inline-flex items-center gap-0.5 font-semibold text-[var(--ink)] hover:underline"
+                      >
+                        {h.name}{' '}
+                        <span className="font-mono-num text-[var(--pharmacy)]">
+                          #{h.rank} ({h.trend})
+                        </span>
+                        <ExternalLink className="h-2.5 w-2.5 text-[var(--ink-subtle)]" />
+                      </a>
+                    ))}
+                  </div>
+                  <button
+                    type="button"
+                    onClick={handleSaveCabinet}
+                    className="font-semibold text-[var(--ink)] underline underline-offset-2 hover:text-[var(--pharmacy)] cursor-pointer"
+                  >
+                    일요일({countdown}) 재채점 저장
+                  </button>
+                </div>
+              )}
             </header>
 
             {/* SECTION 1: 4-Slot Korean Pharmacy Pill Bag Chart ([아침·점심·저녁·취침]) */}
@@ -818,9 +1067,11 @@ export default function WithPillWorkbench({
                   setItemIds([]);
                   setCustomHours({});
                   setAutoSpacedBanner(null);
+                  setExcludedBackup(null);
                 }}
                 onOpenPicker={() => switchTab('picker', true)}
                 onLoadDefaultPreset={() => applyPreset(SCENARIO_PRESETS[0].id)}
+                onExcludeItem={handleExcludeSingleItem}
               />
             </div>
 
@@ -832,10 +1083,190 @@ export default function WithPillWorkbench({
               onToast={showToast}
             />
 
+            {/* SECTION 4: Visible Cross-Country (ko/en/ja) & Co-Mention Duplicate Discovery Ledger (always in Tab 1 DOM) */}
+            {(data.crossCountryDiscovery || topCoMentions.length > 0) && (
+              <section
+                id="first-screen-discovery"
+                className="rx-tear pt-5 space-y-3"
+                aria-label="한·미·일 3개국 출처 격차 및 동일 성분 동시 추천 교차 실측"
+              >
+                <div className="flex flex-wrap items-baseline justify-between gap-2">
+                  <div>
+                    <div className="font-mono-num text-[11.5px] font-bold text-[var(--pharmacy)]">
+                      4. GENRANK 한·미·일 3개국 출처 격차 · 동일 성분 동시 추천 (교차 실측)
+                    </div>
+                    <p className="mt-0.5 text-[12.5px] text-[var(--ink-muted)]">
+                      일반 검색에서는 드러나지 않는 3개국 인용 출처 편중과 4주 동시 언급 그래프를 식약처 성분 기준으로 교차 검증했습니다.
+                    </p>
+                  </div>
+                  <Link
+                    href="/audit"
+                    className="inline-flex items-center gap-0.5 text-[11.5px] font-bold text-[var(--ink)] underline underline-offset-2"
+                  >
+                    전수 감사 보고서
+                    <ArrowUpRight className="h-3 w-3" />
+                  </Link>
+                </div>
+
+                <div className="grid gap-4 border-y-[1.5px] border-[var(--ink)] bg-[var(--surface-tint)]/70 p-3.5 sm:p-4 lg:grid-cols-2 lg:gap-0 lg:divide-x lg:divide-[var(--hairline-strong)]">
+                  {/* Left: 3-Country Citation Disparity */}
+                  <div className="space-y-2 lg:pr-5">
+                    <div className="flex flex-wrap items-center justify-between gap-1 text-[12px]">
+                      <span className="font-extrabold text-[var(--ink)]">
+                        일반의약품 포털 블로그 인용률 — 한·미·일 3개국 비교
+                      </span>
+                      <span className="font-mono-num text-[10.5px] text-[var(--ink-subtle)]">
+                        ko {koOtc?.weekStart || liveWeek} · en/ja {enOtc?.weekStart || '2026-11-29'}
+                      </span>
+                    </div>
+                    <div className="grid grid-cols-[1.2fr_1fr_1fr] gap-1.5 text-center sm:gap-2">
+                      <div className="border border-[var(--vermilion-border)] bg-[var(--vermilion-soft)]/70 px-1.5 py-2 sm:px-2">
+                        <div className="text-[11px] font-bold text-[var(--ink)]">한국 (KO)</div>
+                        <div className="font-mono-num text-[17px] font-black text-[var(--vermilion)] sm:text-[18px]">
+                          {koOtc?.portalPct ?? 43.8}%
+                        </div>
+                        <div className="font-mono-num text-[10px] text-[var(--ink-muted)]">
+                          공공 {koOtc?.publicPct ?? 16.7}%
+                        </div>
+                        <a
+                          href={genRankCategoryUrl('products-health-otc', 'ko')}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="mt-1 inline-flex items-center gap-0.5 text-[10px] font-bold text-[var(--pharmacy)] underline"
+                        >
+                          한국 원문
+                          <ExternalLink className="h-2.5 w-2.5" />
+                        </a>
+                      </div>
+                      <div className="border border-[var(--hairline-strong)] bg-white px-1.5 py-2 sm:px-2">
+                        <div className="text-[11px] font-bold text-[var(--ink)]">북미 (EN)</div>
+                        <div className="font-mono-num text-[17px] font-black text-[var(--pharmacy)] sm:text-[18px]">
+                          {enOtc?.portalPct ?? 3.8}%
+                        </div>
+                        <div className="font-mono-num text-[10px] text-[var(--ink-muted)]">
+                          의학 {enOtc?.referencePct ?? 43.4}%
+                        </div>
+                        <a
+                          href={genRankCategoryUrl('products-health-otc', 'en')}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="mt-1 inline-flex items-center gap-0.5 text-[10px] font-bold text-[var(--ink-muted)] underline hover:text-[var(--ink)]"
+                        >
+                          북미 원문
+                          <ExternalLink className="h-2.5 w-2.5" />
+                        </a>
+                      </div>
+                      <div className="border border-[var(--hairline-strong)] bg-white px-1.5 py-2 sm:px-2">
+                        <div className="text-[11px] font-bold text-[var(--ink)]">일본 (JA)</div>
+                        <div className="font-mono-num text-[17px] font-black text-[var(--pharmacy)] sm:text-[18px]">
+                          {jaOtc?.portalPct ?? 2.8}%
+                        </div>
+                        <div className="font-mono-num text-[10px] text-[var(--ink-muted)]">
+                          공공 {jaOtc?.publicPct ?? 30.6}%
+                        </div>
+                        <a
+                          href={genRankCategoryUrl('products-health-otc', 'ja')}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="mt-1 inline-flex items-center gap-0.5 text-[10px] font-bold text-[var(--ink-muted)] underline hover:text-[var(--ink)]"
+                        >
+                          일본 원문
+                          <ExternalLink className="h-2.5 w-2.5" />
+                        </a>
+                      </div>
+                    </div>
+                    <p className="text-[11.5px] leading-relaxed text-[var(--ink-muted)]">
+                      한국 AI의 블로그 인용은 북미의 <strong className="font-mono-num text-[var(--vermilion)]">{portalVsEnRatio}배</strong>, 일본의{' '}
+                      <strong className="font-mono-num text-[var(--vermilion)]">{portalVsJaRatio}배</strong>이며, 비타민 의학 출처도 북미{' '}
+                      <strong className="font-mono-num text-[var(--ink)]">{enVit?.referencePct ?? 55.0}%</strong> vs 한국{' '}
+                      <strong className="font-mono-num text-[var(--vermilion)]">{koVit?.referencePct ?? 4.8}%</strong>로 11.5배 차이입니다.{' '}
+                      <a
+                        href={genRankCategoryUrl('products-health-vitamins', 'ko')}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="inline-flex items-center gap-0.5 font-semibold text-[var(--pharmacy)] underline"
+                      >
+                        비타민 원문
+                        <ExternalLink className="h-2.5 w-2.5" />
+                      </a>
+                    </p>
+                  </div>
+
+                  {/* Right: 4-Week Co-Mention Same-Ingredient Duplicates */}
+                  <div className="space-y-2 lg:pl-5">
+                    <div className="flex flex-wrap items-center justify-between gap-1 text-[12px]">
+                      <span className="font-extrabold text-[var(--ink)]">
+                        같은 AI 답변 속 동일 성분 동시 추천 (4주 실측)
+                      </span>
+                      <a
+                        href={genRankCategoryUrl('products-health-otc', 'ko')}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="font-mono-num inline-flex items-center gap-0.5 text-[10.5px] font-semibold text-[var(--pharmacy)] underline"
+                      >
+                        {data.coMentionMinefield?.windowFrom || '2026-12-06'}~{data.coMentionMinefield?.windowTo || liveWeek}
+                        <ExternalLink className="h-2.5 w-2.5" />
+                      </a>
+                    </div>
+                    <ul className="divide-y divide-[var(--hairline)] border-t border-[var(--hairline)] text-[12px]">
+                      {topCoMentions.map((pair) => (
+                        <li
+                          key={`${pair.brandA}-${pair.brandB}`}
+                          className="flex flex-wrap items-center justify-between gap-2 py-2"
+                        >
+                          <div className="min-w-0">
+                            <div className="flex flex-wrap items-center gap-1.5">
+                              <a
+                                href={genRankEntityUrl(pair.slugA)}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                className="font-extrabold text-[var(--ink)] underline underline-offset-2 hover:text-[var(--pharmacy)]"
+                              >
+                                {pair.brandA}
+                              </a>
+                              <span className="text-[var(--ink-subtle)]">↔</span>
+                              <a
+                                href={genRankEntityUrl(pair.slugB)}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                className="font-extrabold text-[var(--ink)] underline underline-offset-2 hover:text-[var(--pharmacy)]"
+                              >
+                                {pair.brandB}
+                              </a>
+                              <span className="font-mono-num rounded-[2px] bg-[var(--vermilion-soft)] px-1.5 py-0.5 text-[10.5px] font-bold text-[var(--vermilion)]">
+                                동시 추천 {pair.answers}건
+                              </span>
+                            </div>
+                            <p className="mt-0.5 text-[11px] text-[var(--ink-muted)]">{pair.riskTag}</p>
+                          </div>
+                          <button
+                            type="button"
+                            onClick={() => handleTestCoMentionPair(pair.brandA, pair.brandB)}
+                            className="shrink-0 rounded-[3px] border border-[var(--ink)] bg-white px-2 py-1 text-[11px] font-bold text-[var(--ink)] hover:bg-[var(--ink)] hover:text-white transition-colors cursor-pointer"
+                          >
+                            약봉투로 검증
+                          </button>
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+                </div>
+              </section>
+            )}
+
             {/* Envelope Bottom Source & Medical Priority Footer */}
             <div className="flex flex-wrap items-center justify-between gap-2 border-t-[1.5px] border-[var(--ink)] pt-3 text-[11px] text-[var(--ink-subtle)]">
               <span>
-                출처: <strong className="text-[var(--ink)]">GenRank.com</strong> ({liveWeek}) · 식품의약품안전처 공공데이터 DUR · 약학정보원
+                출처:{' '}
+                <a
+                  href={genRankCategoryUrl('products-health-otc')}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="font-bold text-[var(--ink)] underline"
+                >
+                  GenRank.com
+                </a>{' '}
+                ({liveWeek}) · 식품의약품안전처 공공데이터 DUR · 약학정보원
               </span>
               <span>※ 참고용 검수표이며 의사·약사의 진단 및 처방 용법이 항상 우선합니다.</span>
             </div>
@@ -966,8 +1397,8 @@ export default function WithPillWorkbench({
         )}
       </div>
 
-      {/* MOBILE STICKY BOTTOM DOCK (44px+ touch targets) */}
-      <div className="fixed inset-x-0 bottom-0 z-40 border-t-[1.5px] border-[var(--ink)] bg-[var(--masthead)]/95 px-4 py-2 shadow-[0_-4px_14px_rgba(21,27,23,0.08)] backdrop-blur md:hidden">
+      {/* MOBILE STICKY BOTTOM DOCK (44px+ touch targets + safe-area inset) */}
+      <div className="fixed inset-x-0 bottom-0 z-40 border-t-[1.5px] border-[var(--ink)] bg-[var(--masthead)]/95 px-4 pt-2 pb-[max(0.5rem,env(safe-area-inset-bottom))] shadow-[0_-4px_14px_rgba(20,25,22,0.08)] backdrop-blur md:hidden">
         <div className="mx-auto flex max-w-6xl items-center justify-between gap-2">
           <div className="min-w-0">
             <div
@@ -1005,17 +1436,26 @@ export default function WithPillWorkbench({
               type="button"
               onClick={() => {
                 if (activeTab !== 'clock') switchTab('clock', true);
+                else if (dangerCount > 0 && dangerTargetItems.length > 0) handleResolveDangerSafe();
                 else handleAutoSpace();
               }}
-              className="min-h-[40px] rounded-[4px] bg-[var(--ink)] px-3 py-1.5 text-[12px] font-bold text-white cursor-pointer"
+              className={`min-h-[44px] rounded-[4px] px-3 py-1.5 text-[12px] font-bold text-white active:scale-[0.99] transition-transform duration-200 ease-[cubic-bezier(0.16,1,0.3,1)] cursor-pointer ${
+                activeTab === 'clock' && dangerCount > 0 && dangerTargetItems.length > 0
+                  ? 'bg-[var(--vermilion)]'
+                  : 'bg-[var(--ink)] hover:bg-[var(--ink-strong)]'
+              }`}
             >
-              {activeTab !== 'clock' ? '검수표 보기' : '자동 띄우기'}
+              {activeTab !== 'clock'
+                ? '검수표 보기'
+                : dangerCount > 0 && dangerTargetItems.length > 0
+                  ? '금기 약 제외'
+                  : '간격 재배치'}
             </button>
             <button
               type="button"
               onClick={handleDownloadIcs}
               disabled={entries.length === 0}
-              className="min-h-[40px] rounded-[4px] border-[1.5px] border-[var(--ink)] bg-white px-2.5 py-1.5 text-[12px] font-bold text-[var(--ink)] disabled:opacity-40 cursor-pointer"
+              className="min-h-[44px] rounded-[4px] border-[1.5px] border-[var(--ink)] bg-white px-2.5 py-1.5 text-[12px] font-bold text-[var(--ink)] disabled:opacity-40 cursor-pointer"
             >
               .ics
             </button>

@@ -1,28 +1,34 @@
 @import "tailwindcss";
 
 /*
- * 같이 삼키면 (WithPill) — 약국 조제 약봉투 (Korean Pharmacy Envelope) 디자인 시스템
- * - 한국 약국 조제 봉투의 읽기 순서(상단 띠 → 복약 검수 도장 → 4칸 복용표 → 1px 헤어라인 내역 → 절취선 아래 AI 성적표)를 그대로 화면 구조에 반영
- * - 모바일 320px~390px 우선 설계, 44px 이상 터치 영역, Pretendard + IBM Plex Mono(tabular-nums)
- * - 보라·파랑 그라데이션, 유리 효과, 이모지 아이콘, 중첩 카드 그리드 배제
+ * 같이 삼키면 (WithPill) — 약국 조제 약봉투 (Korean Pharmacy Envelope) × calm-design
+ * - 한국 약국 조제 봉투의 읽기 순서(상단 띠 → 복약 검수 도장 → 4칸 복용표 → 1px 헤어라인 내역 → 절취선 아래 AI 성적표) 보존
+ * - calm-design Mode B: Pretendard 강제, Off-Black(#141916), 따뜻한 스톤 톤 일관성, WCAG AA 대비, reduced-motion, 44px 터치 영역
  */
 :root {
-  --paper: #ebe6da;
+  --paper: #f3f0e8;
   --surface: #ffffff;
-  --surface-tint: #faf8f2;
-  --masthead: #f7f4ec;
-  --parchment: #e4dfd2;
-  --hairline: #d7d0c0;
-  --hairline-strong: #b9b19f;
-  --ink: #151b17;
-  --ink-muted: #465249;
-  --ink-subtle: #5c685f;
-  --vermilion: #b92b19;
+  --surface-tint: #faf9f5;
+  --masthead: #f7f5ee;
+  --parchment: #eae5d9;
+  --hairline: #dfd9cb;
+  --hairline-strong: #c4bda9;
+  --ink: #141916;
+  --ink-strong: #0d120f;
+  --ink-muted: #434d46;
+  --ink-subtle: #4e5951;
+  --vermilion: #b42b1a;
   --vermilion-soft: #fdf2f0;
-  --ochre: #9a5b0b;
+  --vermilion-border: #e4b6ae;
+  --ochre: #94570b;
   --ochre-soft: #fcf5e6;
+  --ochre-border: #e4cfa8;
   --pharmacy: #155e42;
+  --pharmacy-hover: #104933;
   --pharmacy-soft: #edf6f1;
+  --pharmacy-border: #b9dbc9;
+  --accent-mint: #86efac;
+  --ease-calm: cubic-bezier(0.16, 1, 0.3, 1);
 }
 
 html {
@@ -35,15 +41,21 @@ html {
 
 body {
   background-color: var(--paper);
-  background-image: radial-gradient(rgba(21, 27, 23, 0.055) 1px, transparent 1px);
+  background-image: radial-gradient(rgba(20, 25, 22, 0.025) 1px, transparent 1px);
   background-size: 20px 20px;
   color: var(--ink);
-  font-family: "Pretendard Variable", "Pretendard", "Apple SD Gothic Neo", "Noto Sans KR", -apple-system, BlinkMacSystemFont, system-ui, sans-serif;
+  font-family: "Pretendard Variable", Pretendard, system-ui, -apple-system, BlinkMacSystemFont, sans-serif;
   -webkit-font-smoothing: antialiased;
   text-rendering: optimizeLegibility;
   word-break: keep-all;
-  overflow-wrap: anywhere;
+  overflow-wrap: break-word;
   overflow-x: clip;
+  line-height: 1.625;
+}
+
+h1, h2, h3, h4, p, li, button, a, label {
+  word-break: keep-all;
+  overflow-wrap: break-word;
 }
 
 :focus-visible {
@@ -66,7 +78,7 @@ body {
   background-color: var(--surface);
   border: 1.5px solid var(--ink);
   border-radius: 3px;
-  box-shadow: 0 12px 30px rgba(21, 27, 23, 0.075);
+  box-shadow: 0 8px 24px rgba(20, 25, 22, 0.06);
   overflow: hidden;
   min-width: 0;
   max-width: 100%;
@@ -102,17 +114,26 @@ body {
 
 @media (prefers-reduced-motion: no-preference) {
   .rx-stamp-animate {
-    animation: rxStampPop 0.28s cubic-bezier(0.22, 1, 0.36, 1);
+    animation: rxStampPop 0.28s var(--ease-calm);
   }
   @keyframes rxStampPop {
     0% {
-      transform: rotate(-8deg) scale(1.3);
-      opacity: 0.2;
+      transform: rotate(-8deg) scale(1.24);
+      opacity: 0.25;
     }
     100% {
       transform: rotate(-8deg) scale(1);
       opacity: 1;
     }
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
   }
 }
 

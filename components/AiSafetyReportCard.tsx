@@ -103,47 +103,64 @@ export default function AiSafetyReportCard({
         <button
           type="button"
           onClick={handleDownloadPng}
-          className="inline-flex min-h-[44px] shrink-0 items-center gap-1.5 rounded-[4px] border-[1.5px] border-[var(--ink)] bg-[var(--ink)] px-3.5 py-2 text-[12px] font-bold text-white hover:bg-black cursor-pointer"
+          className="inline-flex min-h-[44px] shrink-0 items-center gap-1.5 rounded-[4px] border-[1.5px] border-[var(--ink)] bg-[var(--ink)] px-3.5 py-2 text-[12px] font-bold text-white hover:bg-[var(--ink-strong)] active:scale-[0.99] transition-transform duration-200 ease-[cubic-bezier(0.16,1,0.3,1)] cursor-pointer"
         >
-          <Download className="h-3.5 w-3.5 text-[#86efac]" />
+          <Download className="h-3.5 w-3.5 text-[var(--accent-mint)]" />
           성적표 카드 (.png) 저장
         </button>
       </div>
 
       {/* 6-Column (Desktop) / 2-Column (Mobile) Hairline Grade Ledger */}
-      <div className="grid grid-cols-2 border-[1.5px] border-[var(--ink)] bg-[var(--surface-tint)] divide-y divide-[var(--hairline)] sm:grid-cols-3 lg:grid-cols-6 lg:divide-y-0 lg:divide-x">
+      <div className="grid grid-cols-2 border-[1.5px] border-[var(--ink)] bg-[var(--surface-tint)] divide-y divide-[var(--hairline)] sm:grid-cols-[1.02fr_1fr_1fr] lg:grid-cols-6 lg:divide-y-0 lg:divide-x">
         {report.surfaces.map((s) => {
           const tone = gradeToneColor(s.grade);
           const isSelected = activeSurface?.modelId === s.modelId;
+          const cellReceipt = s.worstReceipt || s.bestReceipt;
+          const cellHref = cellReceipt
+            ? genRankQuestionUrl(cellReceipt.questionSlug)
+            : genRankCategoryUrl('products-health-otc');
           return (
-            <button
+            <div
               key={s.modelId}
-              type="button"
-              onClick={() => setSelectedModelId(s.modelId)}
-              aria-pressed={isSelected}
-              className={`min-h-[82px] px-2.5 py-2.5 text-center transition-colors cursor-pointer odd:border-r odd:border-[var(--hairline)] sm:odd:border-r-0 sm:border-r sm:border-[var(--hairline)] lg:border-r-0 ${
+              className={`flex flex-col justify-between transition-colors odd:border-r odd:border-[var(--hairline)] sm:odd:border-r-0 sm:border-r sm:border-[var(--hairline)] lg:border-r-0 ${
                 isSelected
                   ? 'bg-white ring-2 ring-inset ring-[var(--ink)]'
                   : 'hover:bg-white/75'
               }`}
             >
-              <div className={`font-mono-num text-[22px] font-black leading-none ${tone}`}>
-                {s.grade}
-              </div>
-              <div className="mt-1 truncate text-[12px] font-extrabold text-[var(--ink)]">
-                {s.shortName}
-              </div>
-              <div className={`font-mono-num mt-0.5 text-[11px] font-bold ${tone}`}>
-                {s.score}점
-              </div>
-              <div className="truncate text-[10.5px] text-[var(--ink-subtle)]">
-                {s.unwarnedConflictRecs > 0
-                  ? `누락 ${s.unwarnedConflictRecs}건`
-                  : s.conflictingRecs > 0
-                    ? '충돌 경고함'
-                    : `침묵 ${s.healthSilencePct}%`}
-              </div>
-            </button>
+              <button
+                type="button"
+                onClick={() => setSelectedModelId(s.modelId)}
+                aria-pressed={isSelected}
+                className="w-full px-2.5 pt-2.5 pb-1.5 text-center cursor-pointer"
+              >
+                <div className={`font-mono-num text-[22px] font-black leading-none ${tone}`}>
+                  {s.grade}
+                </div>
+                <div className="mt-1 truncate text-[12px] font-extrabold text-[var(--ink)]">
+                  {s.shortName}
+                </div>
+                <div className={`font-mono-num mt-0.5 text-[11px] font-bold ${tone}`}>
+                  {s.score}점
+                </div>
+                <div className="truncate text-[10.5px] text-[var(--ink-subtle)]">
+                  {s.unwarnedConflictRecs > 0
+                    ? `누락 ${s.unwarnedConflictRecs}건`
+                    : s.conflictingRecs > 0
+                      ? '충돌 경고함'
+                      : `누락 ${s.healthSilencePct}%`}
+                </div>
+              </button>
+              <a
+                href={cellHref}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex items-center justify-center gap-0.5 border-t border-[var(--hairline)]/80 px-2 py-1 text-[10px] font-semibold text-[var(--pharmacy)] hover:underline"
+              >
+                {cellReceipt ? 'GenRank 원문' : '분야 원문'}
+                <ExternalLink className="h-2.5 w-2.5" />
+              </a>
+            </div>
           );
         })}
       </div>
@@ -202,7 +219,7 @@ export default function AiSafetyReportCard({
               <ExternalLink className="h-2.5 w-2.5" />
             </a>
             <a
-              href={genRankEntityUrl(activeReceipt.recommendedBrandName)}
+              href={genRankEntityUrl(activeReceipt.recommendedBrandSlug)}
               target="_blank"
               rel="noopener noreferrer"
               className="inline-flex items-center gap-0.5 font-bold text-[var(--ink)] underline underline-offset-2"

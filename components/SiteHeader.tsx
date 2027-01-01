@@ -8,7 +8,7 @@ import { genRankHomeUrl } from '@/lib/withpill-types';
 
 const NAV_ITEMS = [
   { href: '/', label: '복약 시계' },
-  { href: '/audit', label: 'AI 경고 침묵 감사' },
+  { href: '/audit', label: 'AI 경고 누락 감사' },
   { href: '/pair/tylenol-and-alcohol', label: '주요 금기 사전' },
 ];
 
@@ -53,15 +53,15 @@ export default function SiteHeader() {
   return (
     <>
       <header className="sticky top-0 z-40 border-b-[1.5px] border-[var(--ink)] bg-[var(--masthead)]/95 backdrop-blur-sm">
-        <div className="mx-auto flex max-w-6xl items-center justify-between gap-2 px-4 py-2 sm:px-6">
-          <Link href="/" className="flex min-h-[44px] items-center gap-2.5 group shrink-0">
+        <div className="mx-auto flex max-w-6xl items-center justify-between gap-1.5 px-3 py-2 sm:gap-2 sm:px-6">
+          <Link href="/" className="flex min-h-[44px] items-center gap-1.5 sm:gap-2.5 group shrink-0">
             <svg
-              width="26"
-              height="26"
+              width="24"
+              height="24"
               viewBox="0 0 28 28"
               fill="none"
               aria-hidden="true"
-              className="shrink-0"
+              className="shrink-0 sm:h-[26px] sm:w-[26px]"
             >
               <circle cx="14" cy="14" r="12.5" stroke="#151b17" strokeWidth="1.6" fill="#ffffff" />
               <path d="M14 5.5V14L19.5 17.2" stroke="#151b17" strokeWidth="1.6" strokeLinecap="round" />
@@ -69,7 +69,7 @@ export default function SiteHeader() {
               <path d="M5.5 14A8.5 8.5 0 0 1 14 5.5" stroke="#b92b19" strokeWidth="2.3" strokeLinecap="round" />
             </svg>
             <div className="leading-tight">
-              <span className="block text-[15px] font-black tracking-tight text-[var(--ink)]">
+              <span className="block whitespace-nowrap text-[14px] sm:text-[15px] font-black tracking-tight text-[var(--ink)]">
                 같이 삼키면
               </span>
               <span className="hidden sm:block text-[11px] text-[var(--ink-subtle)] tracking-tight">
@@ -78,7 +78,7 @@ export default function SiteHeader() {
             </div>
           </Link>
 
-          <nav aria-label="주 메뉴" className="flex items-center gap-1 sm:gap-3 shrink-0">
+          <nav aria-label="주 메뉴" className="flex items-center gap-0.5 sm:gap-3 shrink-0">
             {NAV_ITEMS.map((item) => {
               const active =
                 item.href === '/'
@@ -92,7 +92,7 @@ export default function SiteHeader() {
                 <Link
                   key={item.href}
                   href={item.href}
-                  className={`inline-flex min-h-[40px] items-center whitespace-nowrap px-1.5 sm:px-2 text-[12px] sm:text-[13px] transition-colors ${
+                  className={`inline-flex min-h-[44px] items-center whitespace-nowrap px-1 sm:px-2 text-[11.5px] sm:text-[13px] transition-colors ${
                     active
                       ? 'font-extrabold text-[var(--ink)] underline decoration-2 underline-offset-4'
                       : 'font-semibold text-[var(--ink-muted)] hover:text-[var(--ink)]'
@@ -106,7 +106,7 @@ export default function SiteHeader() {
             <button
               type="button"
               onClick={() => setKeyModalOpen(true)}
-              className="ml-0.5 inline-flex min-h-[40px] items-center gap-1.5 whitespace-nowrap rounded-[3px] border-[1.5px] border-[var(--ink)] bg-white px-2.5 text-[12px] font-bold text-[var(--ink)] hover:bg-[var(--surface-tint)] transition-colors cursor-pointer"
+              className="ml-0.5 inline-flex min-h-[40px] min-w-[38px] sm:min-h-[44px] sm:min-w-[44px] items-center justify-center gap-1.5 whitespace-nowrap rounded-[3px] border-[1.5px] border-[var(--ink)] bg-white px-2 sm:px-2.5 text-[12px] font-bold text-[var(--ink)] hover:bg-[var(--surface-tint)] transition-colors cursor-pointer"
               title="내 GenRank API 키로 실시간 검색 테스트"
               aria-label="실시간 GenRank API 연결"
             >
@@ -119,7 +119,7 @@ export default function SiteHeader() {
 
       {keyModalOpen && (
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-[#0d120f]/45 p-4"
           role="dialog"
           aria-modal="true"
           aria-labelledby="session-key-title"
@@ -145,17 +145,18 @@ export default function SiteHeader() {
             </div>
 
             <form onSubmit={handleSaveKey} className="mt-4 space-y-3">
-              <label className="block">
+              <label htmlFor="genrank-session-key" className="block">
                 <span className="text-[12px] font-medium text-[var(--ink-muted)]">
                   GenRank API 키 (grk_...)
                 </span>
                 <input
+                  id="genrank-session-key"
                   type="password"
                   value={apiKeyInput}
                   onChange={(e) => setApiKeyInput(e.target.value)}
                   placeholder="grk_..."
                   autoComplete="off"
-                  className="mt-1 w-full rounded-lg border border-[var(--hairline-strong)] bg-[var(--paper)] px-3 py-2 text-[13px] font-mono-num text-[var(--ink)] focus:border-[var(--ink)] focus:outline-none"
+                  className="mt-1 w-full min-h-[44px] rounded-lg border border-[var(--hairline-strong)] bg-[var(--paper)] px-3 py-2 text-[13px] font-mono-num text-[var(--ink)] focus:border-[var(--ink)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--pharmacy)] focus-visible:ring-offset-1"
                 />
               </label>
 
@@ -163,9 +164,9 @@ export default function SiteHeader() {
                 <div
                   className={`flex items-start gap-2 rounded-lg border p-2.5 text-[12px] ${
                     keyStatus.state === 'ok'
-                      ? 'border-[#b9dbc9] bg-[var(--pharmacy-soft)] text-[var(--pharmacy)]'
+                      ? 'border-[var(--pharmacy-border)] bg-[var(--pharmacy-soft)] text-[var(--pharmacy)]'
                       : keyStatus.state === 'error'
-                        ? 'border-[#ecc3bc] bg-[var(--vermilion-soft)] text-[var(--vermilion)]'
+                        ? 'border-[var(--vermilion-border)] bg-[var(--vermilion-soft)] text-[var(--vermilion)]'
                         : 'border-[var(--hairline)] bg-[var(--parchment)] text-[var(--ink-muted)]'
                   }`}
                 >
@@ -199,7 +200,7 @@ export default function SiteHeader() {
                   <button
                     type="submit"
                     disabled={keyStatus.state === 'loading' || !apiKeyInput.trim()}
-                    className="rounded-lg bg-[var(--ink)] px-3.5 py-1.5 text-[12px] font-semibold text-white hover:bg-black disabled:opacity-40 cursor-pointer"
+                    className="min-h-[40px] rounded-lg bg-[var(--ink)] px-3.5 py-1.5 text-[12px] font-semibold text-white hover:bg-[var(--ink-strong)] active:scale-[0.99] transition-transform duration-200 ease-[cubic-bezier(0.16,1,0.3,1)] disabled:opacity-40 cursor-pointer"
                   >
                     {keyStatus.state === 'loading' ? '확인 중…' : '검증 후 연결'}
                   </button>

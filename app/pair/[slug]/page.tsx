@@ -4,7 +4,8 @@ import { notFound } from 'next/navigation';
 import { ArrowLeft, ArrowUpRight, ExternalLink, ShieldAlert, AlertTriangle } from 'lucide-react';
 import { INTERACTION_RULES, PRESCRIPTION_MEDS } from '@/lib/dur-rules';
 import { getWithPillBundle } from '@/lib/genrank-live';
-import { genRankCategoryUrl, getSiteBaseUrl } from '@/lib/withpill-types';
+import { genRankCategoryUrl, genRankEntityUrl, getSiteBaseUrl } from '@/lib/withpill-types';
+import ApiStateBanner from '@/components/ApiStateBanner';
 
 export const dynamic = 'force-dynamic';
 
@@ -43,7 +44,20 @@ export default async function PairDetailPage({ params }: Props) {
   const rule = INTERACTION_RULES.find((r) => r.slug === decoded);
   if (!rule) notFound();
 
-  const bundle = await getWithPillBundle();
+  let bundle;
+  try {
+    bundle = await getWithPillBundle();
+  } catch (err) {
+    return (
+      <div className="mx-auto max-w-4xl px-4 py-10 sm:px-6">
+        <ApiStateBanner
+          kind="error"
+          title="병용 금기 연관 GenRank 데이터를 불러오지 못했습니다."
+          detail={err instanceof Error ? err.message : '잠시 후 다시 시도해 주세요.'}
+        />
+      </div>
+    );
+  }
   const isDanger = rule.severity === 'DANGER' || rule.severity === 'DUPLICATE';
 
   // Find matching preset query link so users can jump right into the 24h clock with this exact pair loaded!
@@ -124,7 +138,7 @@ export default async function PairDetailPage({ params }: Props) {
           </span>
         </div>
 
-        <h1 className="mt-3 text-[24px] font-extrabold leading-tight tracking-tight text-[var(--ink)] sm:text-[30px]">
+        <h1 className="mt-3 max-w-[65ch] text-[24px] font-bold leading-[1.28] tracking-tight text-[var(--ink)] sm:text-[28px]">
           {rule.title}
         </h1>
         <p className="mt-2.5 text-[16px] font-semibold leading-snug text-[var(--ink)]">
@@ -166,7 +180,7 @@ export default async function PairDetailPage({ params }: Props) {
 
           <Link
             href={openClockHref}
-            className="inline-flex items-center gap-1.5 rounded-lg bg-[var(--ink)] px-4 py-2 text-[13px] font-semibold text-white hover:bg-black"
+            className="inline-flex min-h-[44px] items-center gap-1.5 rounded-lg bg-[var(--ink)] px-4 py-2 text-[13px] font-semibold text-white hover:bg-[var(--ink-strong)] active:scale-[0.99] transition-transform duration-200 ease-[cubic-bezier(0.16,1,0.3,1)]"
           >
             이 조합으로 24시간 복약 시계 열기
             <ArrowUpRight className="h-4 w-4" />
@@ -178,7 +192,7 @@ export default async function PairDetailPage({ params }: Props) {
       {relatedCats.length > 0 && (
         <section className="mt-6 paper-sheet rounded-xl p-5">
           <h2 className="text-[15px] font-bold text-[var(--ink)]">
-            관련 GenRank AI 추천 카테고리 & 경고 침묵률 ({bundle.latestCompletedWeek} 회차)
+            관련 GenRank AI 추천 분야 & 경고 누락률 ({bundle.latestCompletedWeek} 회차)
           </h2>
           <div className="mt-3 grid gap-3 sm:grid-cols-2">
             {relatedCats.map((cat) => (
@@ -194,19 +208,31 @@ export default async function PairDetailPage({ params }: Props) {
                     {cat.nameKo}
                   </Link>
                   <span className="font-mono-num font-bold text-[var(--vermilion)]">
-                    경고 침묵 {cat.auditStats.silenceRatePct}%
+                    경고 누락 {cat.auditStats.silenceRatePct}%
                   </span>
                 </div>
-                <p className="mt-1 text-[12px] text-[var(--ink-muted)]">
-                  AI 상위 추천: {cat.rankings.slice(0, 3).map((r) => `#${r.rank} ${r.name}`).join(' · ')}
-                </p>
+                <div className="mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-[11.5px] text-[var(--ink-muted)]">
+                  <span>AI 상위 추천:</span>
+                  {cat.rankings.slice(0, 3).map((r) => (
+                    <a
+                      key={r.id}
+                      href={genRankEntityUrl(r.slug)}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="inline-flex items-center gap-0.5 font-semibold text-[var(--ink)] underline underline-offset-2 hover:text-[var(--pharmacy)]"
+                    >
+                      #{r.rank} {r.name}
+                      <ExternalLink className="h-2.5 w-2.5" />
+                    </a>
+                  ))}
+                </div>
                 <a
                   href={genRankCategoryUrl(cat.key)}
                   target="_blank"
                   rel="noopener noreferrer"
                   className="mt-2 inline-flex items-center gap-0.5 text-[11.5px] font-medium text-[var(--pharmacy)] underline"
                 >
-                  GenRank.com 카테고리 원본 보기
+                  GenRank.com 카테고리 원본 보기 ({cat.weekStart})
                   <ExternalLink className="h-3 w-3" />
                 </a>
               </div>
