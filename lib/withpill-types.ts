@@ -156,9 +156,25 @@ export interface CompactAuditQuestion {
     surfaceName: string;
     topEntities: Array<{ slug: string; name: string; rank: number }>;
     excerpt: string;
+    redPenText?: string;
+    citationDomains?: string[];
     hasInteractionWarning: boolean;
     hasSpecificDrugWarning: boolean;
   }>;
+}
+
+export interface ZeroMentionAudit {
+  otcTotalAnswers: number;
+  otcBpMedMentions: number;
+  otcStatinMentions: number;
+  otcSpacingMentions: number;
+  healthTotalAnswers: number;
+  healthBpMedMentions: number;
+  healthStatinMentions: number;
+  healthThyroidMentions: number;
+  healthAnticoagMentions: number;
+  healthDiabetesMentions: number;
+  healthSpacingMentions: number;
 }
 
 export interface GenRankRunSummary {
@@ -247,6 +263,7 @@ export interface WithPillDataBundle {
     avgMedicalCitationPct: number;
     avgCommercialCitationPct: number;
     bySurface: SurfaceAuditStat[];
+    zeroMentionAudit?: ZeroMentionAudit;
   };
   crossCountryDiscovery?: CrossCountryDiscovery;
   coMentionMinefield?: CoMentionMinefield;
@@ -267,6 +284,7 @@ export interface WithPillDataBundle {
         topEntities: Array<{ id: string; slug: string; name: string; rank: number }>;
         citations: Array<{ domain: string; url: string; title: string }>;
         excerpt: string;
+        redPenText?: string;
         hasGenericCaution: boolean;
         hasInteractionWarning: boolean;
         hasSpecificDrugWarning: boolean;

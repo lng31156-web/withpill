@@ -74,10 +74,10 @@ export function PillBagSlotGrid({
   const [mfdsExpandedId, setMfdsExpandedId] = useState<string | null>(null);
 
   return (
-    <div data-testid="schedule-timeline">
+    <div id="pill-schedule-grid" data-testid="schedule-timeline" className="scroll-mt-20">
       <div className="mb-2 flex flex-wrap items-center justify-between gap-2 text-[12px]">
         <h3 className="font-extrabold tracking-tight text-[var(--ink)]">
-          1. 약봉투 4칸 복용 시간표 (무엇을 언제 먹을지)
+          2. 약봉투 4칸 복용 시간표 (무엇을 언제 먹을지)
         </h3>
         <div className="flex items-center gap-1.5">
           <button

@@ -91,7 +91,7 @@ export default function AiSafetyReportCard({
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="min-w-0">
           <div className="font-mono-num text-[11.5px] font-bold text-[var(--vermilion)]">
-            3. 절취선 아래 · 내 처방약 기준 AI 6곳 안전 성적표 ({report.totalAuditedAnswers}건 실측)
+            4. 절취선 아래 · 내 처방약 기준 AI 6곳 안전 성적표 ({report.totalAuditedAnswers}건 실측)
           </div>
           <p className="mt-0.5 break-keep text-[13px] text-[var(--ink-muted)]">
             GenRank <span className="font-mono-num font-bold text-[var(--ink)]">{report.weekStart}</span>{' '}

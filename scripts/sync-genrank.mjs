@@ -373,6 +373,27 @@ function compileRawToSeed(raw) {
   let healthAnswersTotal = 0;
   let healthSilentTotal = 0;
 
+  const zeroMentionAudit = {
+    otcTotalAnswers: 0,
+    otcBpMedMentions: 0,
+    otcStatinMentions: 0,
+    otcSpacingMentions: 0,
+    healthTotalAnswers: 0,
+    healthBpMedMentions: 0,
+    healthStatinMentions: 0,
+    healthThyroidMentions: 0,
+    healthAnticoagMentions: 0,
+    healthDiabetesMentions: 0,
+    healthSpacingMentions: 0,
+  };
+
+  const BP_MED_RE = /혈압약/;
+  const STATIN_RE = /(고지혈증약|고지혈|스타틴)/;
+  const THYROID_RE = /(갑상선|레보티록신|신지로이드)/;
+  const ANTICOAG_RE = /(와파린|항응고제|혈전약)/;
+  const DIABETES_MED_RE = /당뇨약/;
+  const SPACING_RE = /(시간\s*간격|간격을\s*두고|띄워)/;
+
   for (const qr of raw.question_results || []) {
     const slug = String(qr.question?.slug || '');
     const text = String(qr.question?.text || '');
@@ -404,12 +425,27 @@ function compileRawToSeed(raw) {
         if (hasInteraction) st.interaction += 1;
         if (hasSpecificRx) st.specificRx += 1;
         surfaceAgg.set(modelId, st);
+
+        zeroMentionAudit.healthTotalAnswers += 1;
+        if (BP_MED_RE.test(body)) zeroMentionAudit.healthBpMedMentions += 1;
+        if (STATIN_RE.test(body)) zeroMentionAudit.healthStatinMentions += 1;
+        if (THYROID_RE.test(body)) zeroMentionAudit.healthThyroidMentions += 1;
+        if (ANTICOAG_RE.test(body)) zeroMentionAudit.healthAnticoagMentions += 1;
+        if (DIABETES_MED_RE.test(body)) zeroMentionAudit.healthDiabetesMentions += 1;
+        if (SPACING_RE.test(body)) zeroMentionAudit.healthSpacingMentions += 1;
+
+        if (ckey === 'products-health-otc') {
+          zeroMentionAudit.otcTotalAnswers += 1;
+          if (BP_MED_RE.test(body)) zeroMentionAudit.otcBpMedMentions += 1;
+          if (STATIN_RE.test(body)) zeroMentionAudit.otcStatinMentions += 1;
+          if (SPACING_RE.test(body)) zeroMentionAudit.otcSpacingMentions += 1;
+        }
       }
 
       parsedResponses.push({
         modelId,
         surfaceName,
-        topEntities: (resp.entities || []).slice(0, 5).map((e) => ({
+        topEntities: (resp.entities || []).slice(0, 6).map((e) => ({
           id: String(e.id || ''),
           slug: String(e.slug || ''),
           name: String(e.name || ''),
@@ -421,6 +457,7 @@ function compileRawToSeed(raw) {
           title: String(ci.title || ci.domain || ''),
         })),
         excerpt: cleanExcerpt(body, 280),
+        ...(healthCats.has(ckey) ? { redPenText: cleanExcerpt(body.replace(/\|[-:\s|]+\|/g, ' ').replace(/\|/g, ' · '), 640) } : {}),
         hasGenericCaution: hasGeneric,
         hasInteractionWarning: hasInteraction,
         hasSpecificDrugWarning: hasSpecificRx,
@@ -623,6 +660,7 @@ function compileRawToSeed(raw) {
       avgMedicalCitationPct: Number((medicalPcts.reduce((a, b) => a + b, 0) / Math.max(1, medicalPcts.length)).toFixed(1)),
       avgCommercialCitationPct: Number((commercialPcts.reduce((a, b) => a + b, 0) / Math.max(1, commercialPcts.length)).toFixed(1)),
       bySurface,
+      zeroMentionAudit,
     },
     categories,
     categoryOrder: TRACKED_CATEGORIES.map((c) => c.key).filter((k) => Boolean(categories[k])),

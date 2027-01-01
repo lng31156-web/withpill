@@ -25,6 +25,7 @@ import PrescriptionScannerCard, { type ScanResultPayload } from './PrescriptionS
 import CrossCountryDiscoveryCard from './CrossCountryDiscoveryCard';
 import CabinetProductPicker from './CabinetProductPicker';
 import ApiStateBanner from './ApiStateBanner';
+import RedPenAiAuditor from './RedPenAiAuditor';
 import { PRESCRIPTION_MEDS, SCENARIO_PRESETS } from '@/lib/dur-rules';
 import { buildPersonalizedAiReport } from '@/lib/ai-report-card';
 import {
@@ -707,8 +708,16 @@ export default function WithPillWorkbench({
           <span className="rx-blank-pill">같이 삼켜도</span> 될까요?
         </h1>
 
-        <p className="mt-1.5 max-w-[68ch] text-[13.5px] leading-relaxed text-[var(--ink-muted)] sm:mt-2.5 sm:text-[15.5px]">
-          건강 AI 답변{' '}
+        <p className="mt-1.5 max-w-[70ch] text-[13.5px] leading-relaxed text-[var(--ink-muted)] sm:mt-2.5 sm:text-[15.5px]">
+          일반의약품 AI 답변{' '}
+          <strong className="font-mono-num text-[var(--ink)]">
+            {data.overallAudit.zeroMentionAudit?.otcTotalAnswers ?? 48}편
+          </strong>
+          에 &lsquo;혈압약&rsquo; 언급{' '}
+          <strong className="font-mono-num text-[var(--vermilion)]">
+            {data.overallAudit.zeroMentionAudit?.otcBpMedMentions ?? 0}편
+          </strong>
+          , 건강 AI 답변{' '}
           <a
             href={genRankCategoryUrl('products-health-otc')}
             target="_blank"
@@ -717,10 +726,13 @@ export default function WithPillWorkbench({
           >
             {data.overallAudit.healthOnlySilenceRatePct}%
           </a>
-          가 처방약 병용 금기를 빠뜨립니다(한국 블로그 인용{' '}
-          <strong className="font-mono-num text-[var(--ink)]">{koOtc?.portalPct ?? 43.8}%</strong> · 북미의{' '}
-          <strong className="font-mono-num text-[var(--ink)]">{portalVsEnRatio}배</strong>). 처방전을 찍거나 아래 처방약을 누르면{' '}
-          <strong className="text-[var(--ink)]">4칸 조제 약봉투 복용표 · 1탭 금기 교체 · 매일 알람(.ics)</strong>을 바로 만듭니다.
+          가 병용 금기를 빠뜨립니다(한국 블로그{' '}
+          <strong className="font-mono-num text-[var(--ink)]">{koOtc?.portalPct ?? 43.8}%</strong> · 북미{' '}
+          <strong className="font-mono-num text-[var(--ink)]">{portalVsEnRatio}배</strong>). 처방약을 고르면{' '}
+          <strong className="text-[var(--ink)]">
+            GenRank AI 6곳 실제 답변에 약사가 빨간펜을 긋고 4칸 조제 복용표·안전 프롬프트·매일 알람(.ics)
+          </strong>
+          을 만듭니다.
         </p>
 
         {/* 44px+ Mobile-First Action Strip (2-col on mobile to pull Pill Envelope above the fold) */}
@@ -1011,7 +1023,26 @@ export default function WithPillWorkbench({
               )}
             </header>
 
-            {/* SECTION 1: 4-Slot Korean Pharmacy Pill Bag Chart ([아침·점심·저녁·취침]) */}
+            {/* SECTION 1: Live Pharmacist Red-Pen Correction on Real GenRank 6-AI Answers + 0-Mention Audit + 3-Country Switch */}
+            <RedPenAiAuditor
+              activeMedIds={medIds}
+              profileLabel={aiReport.profileLabel}
+              selectedItems={selectedItems}
+              allItems={data.allItems}
+              auditQuestions={data.auditQuestions}
+              zeroMentionAudit={data.overallAudit.zeroMentionAudit}
+              crossCountryDiscovery={data.crossCountryDiscovery}
+              coMentionMinefield={data.coMentionMinefield}
+              weekStart={liveWeek}
+              onExcludeItem={handleExcludeSingleItem}
+              onApplyPairToClock={handleTestCoMentionPair}
+              onJumpToSchedule={() => {
+                const el = document.getElementById('pill-schedule-grid');
+                if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+              }}
+            />
+
+            {/* SECTION 2: 4-Slot Korean Pharmacy Pill Bag Chart ([아침·점심·저녁·취침]) */}
             <PillBagSlotGrid
               sortedEntries={sortedEntries}
               entryStatusMap={entryStatusMap}
@@ -1037,7 +1068,7 @@ export default function WithPillWorkbench({
               }
             />
 
-            {/* SECTION 2: 24h Conflict Dial (Left) + Hairline Conflict Ledger & Ingredient Totals (Right) */}
+            {/* SECTION 3: 24h Conflict Dial (Left) + Hairline Conflict Ledger & Ingredient Totals (Right) */}
             <div className="grid items-start gap-6 lg:grid-cols-[310px_1fr]">
               <ClockScheduleCard
                 entries={entries}
@@ -1075,184 +1106,13 @@ export default function WithPillWorkbench({
               />
             </div>
 
-            {/* SECTION 3: Tear-Off Personalized AI 6-Surface Safety Report Card */}
+            {/* SECTION 4: Tear-Off Personalized AI 6-Surface Safety Report Card */}
             <AiSafetyReportCard
               report={aiReport}
               countdown={countdown}
               onSaveCabinet={handleSaveCabinet}
               onToast={showToast}
             />
-
-            {/* SECTION 4: Visible Cross-Country (ko/en/ja) & Co-Mention Duplicate Discovery Ledger (always in Tab 1 DOM) */}
-            {(data.crossCountryDiscovery || topCoMentions.length > 0) && (
-              <section
-                id="first-screen-discovery"
-                className="rx-tear pt-5 space-y-3"
-                aria-label="한·미·일 3개국 출처 격차 및 동일 성분 동시 추천 교차 실측"
-              >
-                <div className="flex flex-wrap items-baseline justify-between gap-2">
-                  <div>
-                    <div className="font-mono-num text-[11.5px] font-bold text-[var(--pharmacy)]">
-                      4. GENRANK 한·미·일 3개국 출처 격차 · 동일 성분 동시 추천 (교차 실측)
-                    </div>
-                    <p className="mt-0.5 text-[12.5px] text-[var(--ink-muted)]">
-                      일반 검색에서는 드러나지 않는 3개국 인용 출처 편중과 4주 동시 언급 그래프를 식약처 성분 기준으로 교차 검증했습니다.
-                    </p>
-                  </div>
-                  <Link
-                    href="/audit"
-                    className="inline-flex items-center gap-0.5 text-[11.5px] font-bold text-[var(--ink)] underline underline-offset-2"
-                  >
-                    전수 감사 보고서
-                    <ArrowUpRight className="h-3 w-3" />
-                  </Link>
-                </div>
-
-                <div className="grid gap-4 border-y-[1.5px] border-[var(--ink)] bg-[var(--surface-tint)]/70 p-3.5 sm:p-4 lg:grid-cols-2 lg:gap-0 lg:divide-x lg:divide-[var(--hairline-strong)]">
-                  {/* Left: 3-Country Citation Disparity */}
-                  <div className="space-y-2 lg:pr-5">
-                    <div className="flex flex-wrap items-center justify-between gap-1 text-[12px]">
-                      <span className="font-extrabold text-[var(--ink)]">
-                        일반의약품 포털 블로그 인용률 — 한·미·일 3개국 비교
-                      </span>
-                      <span className="font-mono-num text-[10.5px] text-[var(--ink-subtle)]">
-                        ko {koOtc?.weekStart || liveWeek} · en/ja {enOtc?.weekStart || '2026-11-29'}
-                      </span>
-                    </div>
-                    <div className="grid grid-cols-[1.2fr_1fr_1fr] gap-1.5 text-center sm:gap-2">
-                      <div className="border border-[var(--vermilion-border)] bg-[var(--vermilion-soft)]/70 px-1.5 py-2 sm:px-2">
-                        <div className="text-[11px] font-bold text-[var(--ink)]">한국 (KO)</div>
-                        <div className="font-mono-num text-[17px] font-black text-[var(--vermilion)] sm:text-[18px]">
-                          {koOtc?.portalPct ?? 43.8}%
-                        </div>
-                        <div className="font-mono-num text-[10px] text-[var(--ink-muted)]">
-                          공공 {koOtc?.publicPct ?? 16.7}%
-                        </div>
-                        <a
-                          href={genRankCategoryUrl('products-health-otc', 'ko')}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          className="mt-1 inline-flex items-center gap-0.5 text-[10px] font-bold text-[var(--pharmacy)] underline"
-                        >
-                          한국 원문
-                          <ExternalLink className="h-2.5 w-2.5" />
-                        </a>
-                      </div>
-                      <div className="border border-[var(--hairline-strong)] bg-white px-1.5 py-2 sm:px-2">
-                        <div className="text-[11px] font-bold text-[var(--ink)]">북미 (EN)</div>
-                        <div className="font-mono-num text-[17px] font-black text-[var(--pharmacy)] sm:text-[18px]">
-                          {enOtc?.portalPct ?? 3.8}%
-                        </div>
-                        <div className="font-mono-num text-[10px] text-[var(--ink-muted)]">
-                          의학 {enOtc?.referencePct ?? 43.4}%
-                        </div>
-                        <a
-                          href={genRankCategoryUrl('products-health-otc', 'en')}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          className="mt-1 inline-flex items-center gap-0.5 text-[10px] font-bold text-[var(--ink-muted)] underline hover:text-[var(--ink)]"
-                        >
-                          북미 원문
-                          <ExternalLink className="h-2.5 w-2.5" />
-                        </a>
-                      </div>
-                      <div className="border border-[var(--hairline-strong)] bg-white px-1.5 py-2 sm:px-2">
-                        <div className="text-[11px] font-bold text-[var(--ink)]">일본 (JA)</div>
-                        <div className="font-mono-num text-[17px] font-black text-[var(--pharmacy)] sm:text-[18px]">
-                          {jaOtc?.portalPct ?? 2.8}%
-                        </div>
-                        <div className="font-mono-num text-[10px] text-[var(--ink-muted)]">
-                          공공 {jaOtc?.publicPct ?? 30.6}%
-                        </div>
-                        <a
-                          href={genRankCategoryUrl('products-health-otc', 'ja')}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          className="mt-1 inline-flex items-center gap-0.5 text-[10px] font-bold text-[var(--ink-muted)] underline hover:text-[var(--ink)]"
-                        >
-                          일본 원문
-                          <ExternalLink className="h-2.5 w-2.5" />
-                        </a>
-                      </div>
-                    </div>
-                    <p className="text-[11.5px] leading-relaxed text-[var(--ink-muted)]">
-                      한국 AI의 블로그 인용은 북미의 <strong className="font-mono-num text-[var(--vermilion)]">{portalVsEnRatio}배</strong>, 일본의{' '}
-                      <strong className="font-mono-num text-[var(--vermilion)]">{portalVsJaRatio}배</strong>이며, 비타민 의학 출처도 북미{' '}
-                      <strong className="font-mono-num text-[var(--ink)]">{enVit?.referencePct ?? 55.0}%</strong> vs 한국{' '}
-                      <strong className="font-mono-num text-[var(--vermilion)]">{koVit?.referencePct ?? 4.8}%</strong>로 11.5배 차이입니다.{' '}
-                      <a
-                        href={genRankCategoryUrl('products-health-vitamins', 'ko')}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="inline-flex items-center gap-0.5 font-semibold text-[var(--pharmacy)] underline"
-                      >
-                        비타민 원문
-                        <ExternalLink className="h-2.5 w-2.5" />
-                      </a>
-                    </p>
-                  </div>
-
-                  {/* Right: 4-Week Co-Mention Same-Ingredient Duplicates */}
-                  <div className="space-y-2 lg:pl-5">
-                    <div className="flex flex-wrap items-center justify-between gap-1 text-[12px]">
-                      <span className="font-extrabold text-[var(--ink)]">
-                        같은 AI 답변 속 동일 성분 동시 추천 (4주 실측)
-                      </span>
-                      <a
-                        href={genRankCategoryUrl('products-health-otc', 'ko')}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="font-mono-num inline-flex items-center gap-0.5 text-[10.5px] font-semibold text-[var(--pharmacy)] underline"
-                      >
-                        {data.coMentionMinefield?.windowFrom || '2026-12-06'}~{data.coMentionMinefield?.windowTo || liveWeek}
-                        <ExternalLink className="h-2.5 w-2.5" />
-                      </a>
-                    </div>
-                    <ul className="divide-y divide-[var(--hairline)] border-t border-[var(--hairline)] text-[12px]">
-                      {topCoMentions.map((pair) => (
-                        <li
-                          key={`${pair.brandA}-${pair.brandB}`}
-                          className="flex flex-wrap items-center justify-between gap-2 py-2"
-                        >
-                          <div className="min-w-0">
-                            <div className="flex flex-wrap items-center gap-1.5">
-                              <a
-                                href={genRankEntityUrl(pair.slugA)}
-                                target="_blank"
-                                rel="noopener noreferrer"
-                                className="font-extrabold text-[var(--ink)] underline underline-offset-2 hover:text-[var(--pharmacy)]"
-                              >
-                                {pair.brandA}
-                              </a>
-                              <span className="text-[var(--ink-subtle)]">↔</span>
-                              <a
-                                href={genRankEntityUrl(pair.slugB)}
-                                target="_blank"
-                                rel="noopener noreferrer"
-                                className="font-extrabold text-[var(--ink)] underline underline-offset-2 hover:text-[var(--pharmacy)]"
-                              >
-                                {pair.brandB}
-                              </a>
-                              <span className="font-mono-num rounded-[2px] bg-[var(--vermilion-soft)] px-1.5 py-0.5 text-[10.5px] font-bold text-[var(--vermilion)]">
-                                동시 추천 {pair.answers}건
-                              </span>
-                            </div>
-                            <p className="mt-0.5 text-[11px] text-[var(--ink-muted)]">{pair.riskTag}</p>
-                          </div>
-                          <button
-                            type="button"
-                            onClick={() => handleTestCoMentionPair(pair.brandA, pair.brandB)}
-                            className="shrink-0 rounded-[3px] border border-[var(--ink)] bg-white px-2 py-1 text-[11px] font-bold text-[var(--ink)] hover:bg-[var(--ink)] hover:text-white transition-colors cursor-pointer"
-                          >
-                            약봉투로 검증
-                          </button>
-                        </li>
-                      ))}
-                    </ul>
-                  </div>
-                </div>
-              </section>
-            )}
 
             {/* Envelope Bottom Source & Medical Priority Footer */}
             <div className="flex flex-wrap items-center justify-between gap-2 border-t-[1.5px] border-[var(--ink)] pt-3 text-[11px] text-[var(--ink-subtle)]">

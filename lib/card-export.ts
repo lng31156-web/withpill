@@ -531,4 +531,130 @@ export function renderAiReportCardPng(report: import('./ai-report-card').Persona
   return canvas.toDataURL('image/png');
 }
 
+/**
+ * Generates a 1080x1350 Pharmacist Red-Pen Correction Card PNG of a real GenRank AI answer.
+ */
+export function renderRedPenCardPng(
+  result: import('./redpen-engine').RedPenResult,
+  profileLabel: string
+): string {
+  const W = 1080;
+  const H = 1350;
+  const canvas = document.createElement('canvas');
+  canvas.width = W;
+  canvas.height = H;
+  const ctx = canvas.getContext('2d');
+  if (!ctx) throw new Error('Canvas unavailable');
+
+  // Warm pharmacy stone desk background
+  ctx.fillStyle = '#F3F0E8';
+  ctx.fillRect(0, 0, W, H);
+
+  // Outer paper sheet
+  ctx.fillStyle = '#FFFFFF';
+  ctx.fillRect(38, 38, W - 76, H - 76);
+  ctx.strokeStyle = '#141916';
+  ctx.lineWidth = 3;
+  ctx.strokeRect(38, 38, W - 76, H - 76);
+
+  // Top pharmacy vermilion-green bar
+  ctx.fillStyle = '#B42B1A';
+  ctx.fillRect(38, 38, W - 76, 14);
+
+  // Header
+  ctx.fillStyle = '#B42B1A';
+  ctx.font = '700 22px "IBM Plex Mono", "Pretendard", sans-serif';
+  ctx.fillText(`GENRANK ${result.weekStart} 실측 원문 · 약사 빨간펜 교정지`, 76, 102);
+
+  ctx.fillStyle = '#141916';
+  ctx.font = '800 40px "Pretendard", system-ui, sans-serif';
+  ctx.fillText(`${profileLabel} 기준 — ${result.surfaceName} 첨삭`, 76, 158);
+
+  ctx.fillStyle = '#434D46';
+  ctx.font = '600 23px "Pretendard", system-ui, sans-serif';
+  ctx.fillText(`Q. "${result.questionText}"`, 76, 206);
+
+  // Divider
+  ctx.strokeStyle = '#141916';
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.moveTo(76, 232);
+  ctx.lineTo(W - 76, 232);
+  ctx.stroke();
+
+  // Red-pen quote sheet
+  const sheetY = 262;
+  const sheetH = 420;
+  ctx.fillStyle = '#FAF9F5';
+  ctx.fillRect(76, sheetY, W - 152, sheetH);
+  ctx.strokeStyle = '#DFD9CB';
+  ctx.lineWidth = 2;
+  ctx.strokeRect(76, sheetY, W - 152, sheetH);
+  ctx.fillStyle = '#B42B1A';
+  ctx.fillRect(76, sheetY, 8, sheetH);
+
+  ctx.fillStyle = '#B42B1A';
+  ctx.font = '800 22px "Pretendard", system-ui, sans-serif';
+  ctx.fillText(
+    `AI 실제 답변 원문 (빨간펜 지적 ${result.annotations.length}건 · ${
+      result.hasSpecificDrugWarning ? '처방약 주의 일부 포함' : '처방약 경고 누락'
+    })`,
+    108,
+    sheetY + 46
+  );
+
+  ctx.fillStyle = '#141916';
+  ctx.font = '500 21px "Pretendard", system-ui, sans-serif';
+  const quoteLines = wrapLines(ctx, `"${result.rawText.slice(0, 460)}"`, W - 220, 9);
+  quoteLines.forEach((ln, idx) => {
+    ctx.fillText(ln, 108, sheetY + 92 + idx * 34);
+  });
+
+  // Annotations list
+  let y = sheetY + sheetH + 46;
+  ctx.fillStyle = '#141916';
+  ctx.font = '800 25px "Pretendard", system-ui, sans-serif';
+  ctx.fillText('약사 빨간펜 교정 내역 (식약처 DUR · 약학정보원 기준)', 76, y);
+  y += 26;
+
+  const shown = result.annotations.slice(0, 4);
+  if (shown.length === 0) {
+    ctx.fillStyle = '#155E42';
+    ctx.font = '700 22px "Pretendard", system-ui, sans-serif';
+    ctx.fillText('현재 선택한 처방약과 직접 충돌하는 브랜드가 이 답변에서 발견되지 않았습니다.', 76, y + 36);
+  } else {
+    for (const ann of shown) {
+      const isDanger = ann.severity === 'DANGER' || ann.severity === 'DUPLICATE';
+      ctx.fillStyle = isDanger ? '#FDF2F0' : '#FCF6EC';
+      ctx.fillRect(76, y, W - 152, 84);
+      ctx.strokeStyle = isDanger ? '#E3B3AB' : '#E3CFA6';
+      ctx.lineWidth = 1.5;
+      ctx.strokeRect(76, y, W - 152, 84);
+
+      ctx.fillStyle = isDanger ? '#B42B1A' : '#94570B';
+      ctx.font = '800 22px "Pretendard", system-ui, sans-serif';
+      ctx.fillText(`[${ann.shortNote}]  ${ann.brandName}`, 102, y + 34);
+
+      ctx.fillStyle = '#434D46';
+      ctx.font = '500 19px "Pretendard", system-ui, sans-serif';
+      ctx.fillText(ann.ruleHeadline.slice(0, 56), 102, y + 66);
+      y += 96;
+    }
+  }
+
+  // Provenance footer
+  ctx.fillStyle = '#141916';
+  ctx.font = '700 20px "IBM Plex Mono", "Pretendard", sans-serif';
+  ctx.fillText(`원문: genrank.com/ko-kr/q/${result.questionSlug}`, 76, H - 128);
+  ctx.fillStyle = '#155E42';
+  ctx.font = '700 20px "Pretendard", system-ui, sans-serif';
+  ctx.fillText('내 처방약으로 AI 답변 빨간펜 교정하기 → https://withpill.cloud.run', 76, H - 94);
+  ctx.fillStyle = '#4E5951';
+  ctx.font = '500 17px "Pretendard", system-ui, sans-serif';
+  ctx.fillText('출처: GenRank.com · 식품의약품안전처 DUR · 약학정보원 (참고용 교정지 · 의사·약사 처방 우선)', 76, H - 62);
+
+  return canvas.toDataURL('image/png');
+}
+
+
 
